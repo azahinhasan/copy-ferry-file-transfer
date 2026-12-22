@@ -45,6 +45,14 @@ Inter, bundled. Large headline: 800, letter spacing -4.5%, line height 1.0, 84 p
 
 Bangla file names must fall back to a system Bangla font.
 
+**Windows text rendering.** Keep these, or text gets jagged edges and coloured fringes:
+
+- Every Window, and the ContextMenu and ToolTip styles (popups are their own windows), set `TextOptions.TextFormattingMode="Ideal"`, `TextRenderingMode="Grayscale"` and `TextHintingMode="Auto"`. Windows built in code call `ThemeManager.SmoothText`.
+- No `TextFormattingMode="Display"`, `ClearTypeHint="Enabled"`, `BitmapCache` or `EdgeMode="Aliased"` on or above text. `SnapsToDevicePixels` stays on shapes only.
+- The Send headline is drawn as vector shapes (`Controls/VectorText`, `FormattedText.BuildGeometry`, EdgeMode left unset): a TextBlock that has moved comes back with ClearType fringes. When the word animation ends, clear the animations and set Y = 0 and Opacity = 1 exactly. The headline's accessible name stays "Send anything".
+- `app.manifest` declares PerMonitorV2 DPI awareness, so text is drawn at each monitor's own scale instead of stretched.
+- Inter loads as its real 400, 500, 600, 700 and 800 faces, never a fallback font or simulated bold. `FontTests` checks this.
+
 Corners: 4 for controls, 20 for the top of phone sheets, 6 for desktop dialogs. Buttons 50 high, small buttons and icon buttons at least 44. Sidebar 218 wide, collapsing to a 64 icon rail when the window is narrower than 700. Desktop content padding 28 x 32; phone 20.
 
 ## 4. Structure
