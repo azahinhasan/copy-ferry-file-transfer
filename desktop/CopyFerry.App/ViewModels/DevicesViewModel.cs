@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Strings;
+using CopyFerry.App.Views;
 using System.Collections.ObjectModel;
 using System.Windows;
 
@@ -34,8 +35,7 @@ public sealed partial class DevicesViewModel(AppServices s, Action openPairing) 
     [RelayCommand]
     async Task Unpair(DeviceItem item)
     {
-        var ok = MessageBox.Show(Text.Format("Devices.UnpairConfirm", item.Name), Text.Get("Devices.Unpair"),
-            MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-        if (ok == MessageBoxResult.OK) await s.Hub.UnpairAsync(item.Id);
+        if (MessageDialog.Confirm(Text.Get("Devices.Unpair"), Text.Format("Devices.UnpairConfirm", item.Name), Text.Get("Devices.Unpair")))
+            await s.Hub.UnpairAsync(item.Id);
     }
 }

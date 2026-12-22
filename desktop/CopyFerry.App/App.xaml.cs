@@ -1,5 +1,6 @@
 using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
+using CopyFerry.App.Views;
 using CopyFerry.App.Themes;
 using CopyFerry.App.ViewModels;
 using CopyFerry.Core.Clipboard;
@@ -51,8 +52,8 @@ public partial class App : Application
         }
         catch (IOException)
         {
-            MessageBox.Show(Text.Format("Error.ServerStart", settings.Port, settings.Port + CopyFerryServer.PortAttempts - 1),
-                Text.Get("App.Name"), MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Inform(Text.Get("App.Name"),
+                Text.Format("Error.ServerStart", settings.Port, settings.Port + CopyFerryServer.PortAttempts - 1));
             Shutdown(1);
             return;
         }

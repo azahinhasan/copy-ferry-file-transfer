@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
+using CopyFerry.App.Views;
 using System.IO;
 using System.Windows;
 
@@ -34,9 +35,8 @@ public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Na
     [RelayCommand]
     void ClearHistory()
     {
-        var ok = MessageBox.Show(Text.Get("Settings.ClearHistoryConfirm"), Text.Get("Settings.ClearHistory"),
-            MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-        if (ok != MessageBoxResult.OK) return;
+        if (!MessageDialog.Confirm(Text.Get("Settings.ClearHistory"), Text.Get("Settings.ClearHistoryConfirm"), Text.Get("Settings.ClearHistory")))
+            return;
         s.History.Clear();
         HistoryMessage = Text.Get("Settings.HistoryCleared");
     }
