@@ -2,6 +2,7 @@ using CopyFerry.Core.Pairing;
 using CopyFerry.Core.Protocol;
 using CopyFerry.Core.Security;
 using CopyFerry.Core.Storage;
+using CopyFerry.Core.Transfers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -47,12 +48,12 @@ public sealed class CopyFerryServer : IAsyncDisposable
     /// Port 0 picks any free port (tests). Throws <see cref="IOException"/> when none is free.
     /// </summary>
     public static async Task<CopyFerryServer> StartAsync(X509Certificate2 cert, PairingService pairing, DeviceStore devices,
-        ConnectionHub hub, int basePort, IPAddress? bindTo = null)
+        ConnectionHub hub, TransferManager transfers, int basePort, IPAddress? bindTo = null)
     {
         var attempts = basePort == 0 ? 1 : PortAttempts;
         for (var i = 0; ; i++)
         {
-            var app = Build(cert, pairing, devices, hub, basePort + i, bindTo ?? IPAddress.Any);
+            var app = Build(cert, pairing, devices, hub, transfers, basePort + i, bindTo ?? IPAddress.Any);
             try
             {
                 await app.StartAsync();
@@ -66,14 +67,18 @@ public sealed class CopyFerryServer : IAsyncDisposable
         }
     }
 
-    static WebApplication Build(X509Certificate2 cert, PairingService pairing, DeviceStore devices, ConnectionHub hub, int port, IPAddress ip)
+    static WebApplication Build(X509Certificate2 cert, PairingService pairing, DeviceStore devices, ConnectionHub hub,
+        TransferManager transfers, int port, IPAddress ip)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         // shortcut: no request logging, so nothing can leak secrets or clipboard text; add a filtered log for "Export logs" in M7.
         builder.Logging.ClearProviders();
         builder.WebHost.UseKestrelHttpsConfiguration();
-        builder.WebHost.ConfigureKestrel(k => k.Listen(ip, port, l =>
-            l.UseHttps(cert, h => h.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13)));
+        builder.WebHost.ConfigureKestrel(k =>
+        {
+            k.Limits.MaxRequestBodySize = null; // files have no size limit beyond disk space (SPEC section 9)
+            k.Listen(ip, port, l => l.UseHttps(cert, h => h.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13));
+        });
 
         builder.Services.AddRateLimiter(o =>
         {
@@ -119,6 +124,61 @@ public sealed class CopyFerryServer : IAsyncDisposable
                 ? Results.Ok(new PairFinishResponse(Secrets.ToBase64Url(secret), hub.PcId, hub.PcName))
                 : Error(StatusCodes.Status403Forbidden, "PAIRING_REJECTED", "Pairing was rejected or timed out."));
 
+        // ---- Files (SPEC sections 8 and 9, docs/PROTOCOL.md). Every call is authenticated and limited to the device's own transfers.
+
+        app.MapPost("/v1/transfers", (HttpContext ctx, TransferOfferData offer) =>
+        {
+            if (Authenticate(ctx, devices) is not { } device) return Unauthorized();
+            return transfers.OfferIncoming(device.Id, offer) switch
+            {
+                null => Results.Ok(new { state = "accepted" }),
+                "DISK_FULL" => Error(StatusCodes.Status507InsufficientStorage, "DISK_FULL", "Not enough space on the PC."),
+                "FOLDER_NOT_WRITABLE" => Error(StatusCodes.Status507InsufficientStorage, "FOLDER_NOT_WRITABLE", "The PC can't save to its folder."),
+                var code => Error(StatusCodes.Status400BadRequest, code, "Bad offer."),
+            };
+        });
+
+        app.MapPut("/v1/transfers/{id}/files/{fileId}", async (HttpContext ctx, string id, string fileId) =>
+        {
+            if (Authenticate(ctx, devices) is not { } device) return Unauthorized();
+            switch (await transfers.ReceiveFileAsync(device.Id, id, fileId, ctx.Request.Body, ctx.RequestAborted))
+            {
+                case null: return Results.NoContent();
+                case "NOT_FOUND": return Error(StatusCodes.Status404NotFound, "NOT_FOUND", "Unknown or finished transfer.");
+                default:
+                    // Stopped mid-body (cancel, disk full, too many bytes): drop the connection instead of reading the rest.
+                    // The reason reaches the phone as transfer.cancel or transfer.failed on the WebSocket.
+                    ctx.Abort();
+                    return Results.Empty;
+            }
+        });
+
+        app.MapGet("/v1/transfers/{id}/files/{fileId}", async (HttpContext ctx, string id, string fileId) =>
+        {
+            if (Authenticate(ctx, devices) is not { } device) { await Unauthorized().ExecuteAsync(ctx); return; }
+            if (transfers.FindOutgoing(device.Id, id, fileId) is not { } found)
+            {
+                await Error(StatusCodes.Status404NotFound, "NOT_FOUND", "Unknown or finished transfer.").ExecuteAsync(ctx);
+                return;
+            }
+            var (t, f) = found;
+            ctx.Response.ContentType = "application/octet-stream";
+            ctx.Response.ContentLength = f.Info.Size;
+            // shortcut: no Range support yet, so a dropped download starts over; resume arrives in M6.
+            if (await transfers.SendFileAsync(t, f, ctx.Response.Body, ctx.RequestAborted) != null) ctx.Abort();
+        });
+
+        app.MapPost("/v1/transfers/{id}/complete", (HttpContext ctx, string id, TransferCompleteRequest body) =>
+        {
+            if (Authenticate(ctx, devices) is not { } device) return Unauthorized();
+            return transfers.Complete(device.Id, id, body.Files) switch
+            {
+                null => Results.Ok(new { state = "done" }),
+                "NOT_FOUND" => Error(StatusCodes.Status404NotFound, "NOT_FOUND", "Unknown or finished transfer."),
+                var code => Error(StatusCodes.Status409Conflict, code, "The files did not arrive intact."),
+            };
+        });
+
         app.Map("/v1/ws", async (HttpContext ctx) =>
         {
             if (Authenticate(ctx, devices) is not { } device)
@@ -146,6 +206,8 @@ public sealed class CopyFerryServer : IAsyncDisposable
         if (id.Length == 0 || !auth.StartsWith("Bearer ", StringComparison.Ordinal)) return null;
         return Secrets.FromBase64Url(auth["Bearer ".Length..].Trim()) is { } secret ? devices.Authenticate(id, secret) : null;
     }
+
+    static IResult Unauthorized() => Error(StatusCodes.Status401Unauthorized, "UNAUTHORIZED", "Unknown device or wrong secret.");
 
     static IResult Error(int status, string code, string message) => Results.Json(new ApiError(code, message), statusCode: status);
 

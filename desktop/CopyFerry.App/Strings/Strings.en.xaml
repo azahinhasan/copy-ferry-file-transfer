@@ -22,6 +22,68 @@
     <sys:String x:Key="Send.DropHint">Files go straight to your phone</sys:String>
     <sys:String x:Key="Send.Button">Send files</sys:String>
     <sys:String x:Key="Send.Recent">Recent</sys:String>
+    <sys:String x:Key="Send.Release">Release to send</sys:String>
+    <sys:String x:Key="Send.Offline">Your phone is offline. Open CopyFerry on it and join the same Wi-Fi.</sys:String>
+    <sys:String x:Key="Send.AllFiles">All files</sys:String>
+    <sys:String x:Key="Send.Photos">Photos</sys:String>
+    <sys:String x:Key="Send.Videos">Videos</sys:String>
+    <sys:String x:Key="Send.Documents">Documents</sys:String>
+    <sys:String x:Key="Send.Audio">Music and audio</sys:String>
+    <sys:String x:Key="Send.Folder">Folder</sys:String>
+    <sys:String x:Key="Send.Clear">Clear finished</sys:String>
+    <sys:String x:Key="Send.OpenFolder">Open folder</sys:String>
+
+    <!-- Transfer rows. {0} percent, {1} done, {2} total, {3} speed, {4} time left -->
+    <sys:String x:Key="Transfer.Files">{0} and more · {1} files</sys:String>
+    <sys:String x:Key="Transfer.WaitingPhone">Waiting for phone…</sys:String>
+    <sys:String x:Key="Transfer.Starting">Starting…</sys:String>
+    <sys:String x:Key="Transfer.Sending">Sending · {0}% · {1} of {2} · {3} · {4} left</sys:String>
+    <sys:String x:Key="Transfer.Receiving">Receiving · {0}% · {1} of {2} · {3} · {4} left</sys:String>
+    <sys:String x:Key="Transfer.Sent">Sent · {0}</sys:String>
+    <sys:String x:Key="Transfer.Received">Received · {0}</sys:String>
+    <sys:String x:Key="Transfer.Cancelled">Cancelled</sys:String>
+    <sys:String x:Key="Transfer.Failed">Failed: {0}</sys:String>
+    <sys:String x:Key="Transfer.Seconds">{0} s</sys:String>
+    <sys:String x:Key="Transfer.Minutes">{0} min</sys:String>
+    <sys:String x:Key="Transfer.Open">Open</sys:String>
+    <sys:String x:Key="Transfer.ShowInFolder">Show in folder</sys:String>
+
+    <!-- Error codes (SPEC section 17, docs/PROTOCOL.md) -->
+    <sys:String x:Key="Error.FAILED">something went wrong. Try again.</sys:String>
+    <sys:String x:Key="Error.DISK_FULL">not enough space. Free up some and retry.</sys:String>
+    <sys:String x:Key="Error.FOLDER_NOT_WRITABLE">can't save here. Check the save folder.</sys:String>
+    <sys:String x:Key="Error.CONNECTION_LOST">the connection dropped. Send again.</sys:String>
+    <sys:String x:Key="Error.HASH_MISMATCH">the file arrived damaged. Send again.</sys:String>
+    <sys:String x:Key="Error.SIZE_MISMATCH">the file arrived incomplete. Send again.</sys:String>
+    <sys:String x:Key="Error.SOURCE_MISSING">the file is no longer available.</sys:String>
+    <sys:String x:Key="Error.SOURCE_CHANGED">the file changed while sending. Send again.</sys:String>
+    <sys:String x:Key="Error.REJECTED">the phone did not accept the files.</sys:String>
+
+    <!-- D-06 -->
+    <sys:String x:Key="Clip.SendCurrent">Send current clipboard</sys:String>
+    <sys:String x:Key="Clip.Pause">Pause sync</sys:String>
+    <sys:String x:Key="Clip.Resume">Resume sync</sys:String>
+    <sys:String x:Key="Clip.Copy">Copy</sys:String>
+    <sys:String x:Key="Clip.Delete">Delete</sys:String>
+    <sys:String x:Key="Clip.Empty">Text you copy here or send from your phone shows up here. Copies on this PC go to your phone by themselves.</sys:String>
+    <sys:String x:Key="Clip.NotConnected">Not connected. Open CopyFerry on your phone first.</sys:String>
+    <sys:String x:Key="Clip.NothingToSend">The clipboard has no text to send.</sys:String>
+    <sys:String x:Key="Clip.Sent">Sent to your phone.</sys:String>
+    <sys:String x:Key="Clip.Copied">Copied.</sys:String>
+    <sys:String x:Key="Clip.FromPhone">From phone · {0}</sys:String>
+    <sys:String x:Key="Clip.FromPc">From this PC · {0}</sys:String>
+    <sys:String x:Key="Clip.JustNow">just now</sys:String>
+    <sys:String x:Key="Clip.Minutes">{0} min</sys:String>
+    <sys:String x:Key="Clip.Hours">{0} h</sys:String>
+
+    <!-- D-08 -->
+    <sys:String x:Key="Settings.General">General</sys:String>
+    <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
+    <sys:String x:Key="Settings.StartWithWindowsHint">Opens CopyFerry minimised when you sign in, so your phone can connect.</sys:String>
+    <sys:String x:Key="Settings.StartupBlocked">Windows did not allow this change. Your organisation may manage it.</sys:String>
+    <sys:String x:Key="Settings.Files">Files</sys:String>
+    <sys:String x:Key="Settings.SaveTo">Received files are saved to</sys:String>
+    <sys:String x:Key="Settings.More">More settings arrive in a later version.</sys:String>
     <sys:String x:Key="Empty.Title">Connect your phone</sys:String>
     <sys:String x:Key="Empty.Hint">Both must be on the same Wi-Fi.</sys:String>
     <sys:String x:Key="Empty.Pair">Pair a phone</sys:String>

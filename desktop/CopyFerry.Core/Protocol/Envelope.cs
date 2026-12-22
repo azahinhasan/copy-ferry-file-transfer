@@ -43,5 +43,22 @@ public static class MessageTypes
 
 public sealed record HelloData(string DeviceId, string Name, string AppVersion, int Protocol, string[] Capabilities);
 
+/// <summary>One file in an offer. <c>relativePath</c> uses "/" and keeps folder structure.</summary>
+public sealed record TransferFileInfo(string FileId, string RelativePath, long Size, string? Mime);
+
+/// <summary><c>transfer.offer</c> (PC to phone) and the <c>POST /v1/transfers</c> body (phone to PC).</summary>
+public sealed record TransferOfferData(string TransferId, TransferFileInfo[] Files);
+
+/// <summary><c>transfer.cancel</c>, <c>transfer.failed</c>, <c>transfer.reject</c>, <c>transfer.done</c>.</summary>
+public sealed record TransferEndData(string TransferId, string? Code = null);
+
+public sealed record FileHash(string FileId, string Sha256);
+
+/// <summary><c>POST /v1/transfers/{id}/complete</c>: the receiver's SHA-256 of each file it got.</summary>
+public sealed record TransferCompleteRequest(FileHash[] Files);
+
+/// <summary><c>clipboard.push</c>. <c>hash</c> is hex SHA-256 of the UTF-8 text; <c>origin</c> is "pc" or "phone".</summary>
+public sealed record ClipboardData(string Text, string Hash, string Origin);
+
 /// <summary>HTTP error body: {"code":"DISK_FULL","message":"..."}.</summary>
 public sealed record ApiError(string Code, string Message);

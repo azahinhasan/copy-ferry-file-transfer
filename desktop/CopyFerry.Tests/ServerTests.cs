@@ -2,6 +2,7 @@ using CopyFerry.Core.Pairing;
 using CopyFerry.Core.Protocol;
 using CopyFerry.Core.Security;
 using CopyFerry.Core.Storage;
+using CopyFerry.Core.Transfers;
 using CopyFerry.Server;
 using System.Net;
 using System.Net.Http.Json;
@@ -18,6 +19,8 @@ public sealed class ServerTests : IAsyncLifetime
     DeviceStore _devices = null!;
     PairingService _pairing = null!;
     ConnectionHub _hub = null!;
+    TransferManager _transfers = null!;
+    string _saveRoot = null!;
     CopyFerryServer _server = null!;
     X509Certificate2 _cert = null!;
     string _fp = null!;
@@ -29,7 +32,9 @@ public sealed class ServerTests : IAsyncLifetime
         _devices = new DeviceStore(new Database(Path.Combine(_dir, "test.db")));
         _pairing = new PairingService(_devices, TimeProvider.System);
         _hub = new ConnectionHub(_devices, "pc-1", () => "Office PC", "0.1.0");
-        _server = await CopyFerryServer.StartAsync(_cert, _pairing, _devices, _hub, 0, IPAddress.Loopback);
+        _saveRoot = Path.Combine(_dir, "received");
+        _transfers = new TransferManager(() => _saveRoot);
+        _server = await CopyFerryServer.StartAsync(_cert, _pairing, _devices, _hub, _transfers, 0, IPAddress.Loopback);
     }
 
     public async Task DisposeAsync()
@@ -224,6 +229,128 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Empty(_devices.List());
     }
 
+    // ---- Files ----
+
+    HttpClient Authed(string deviceId, string secret)
+    {
+        var http = Http();
+        http.DefaultRequestHeaders.Add("X-Device-Id", deviceId);
+        http.DefaultRequestHeaders.Authorization = new("Bearer", secret);
+        return http;
+    }
+
+    static string Sha(byte[] b) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(b));
+
+    static async Task Upload(HttpClient http, string transferId, params (string Id, string Path, byte[] Bytes)[] files)
+    {
+        var offer = new TransferOfferData(transferId, files.Select(f => new TransferFileInfo(f.Id, f.Path, f.Bytes.Length, null)).ToArray());
+        (await http.PostAsJsonAsync("/v1/transfers", offer)).EnsureSuccessStatusCode();
+        foreach (var f in files)
+            Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsync($"/v1/transfers/{transferId}/files/{f.Id}", new ByteArrayContent(f.Bytes))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Phone_to_PC_upload_keeps_folders_and_verifies_hashes()
+    {
+        using var http = Authed("phone-1", await Pair());
+        var big = new byte[3 * TransferManager.BufferSize + 17];
+        Random.Shared.NextBytes(big);
+        byte[] empty = [];
+        await Upload(http, "t1", ("f1", "photos/beach.jpg", big), ("f2", "empty.txt", empty));
+
+        var done = await http.PostAsJsonAsync("/v1/transfers/t1/complete",
+            new TransferCompleteRequest([new FileHash("f1", Sha(big)), new FileHash("f2", Sha(empty))]));
+        done.EnsureSuccessStatusCode();
+        Assert.Equal(big, File.ReadAllBytes(Path.Combine(_saveRoot, "photos", "beach.jpg")));
+        Assert.Empty(File.ReadAllBytes(Path.Combine(_saveRoot, "empty.txt")));
+        Assert.Empty(Directory.GetFiles(_saveRoot, "*.part", SearchOption.AllDirectories));
+        Assert.Equal(TransferState.Done, _transfers.All.Single().State);
+    }
+
+    [Fact]
+    public async Task Hash_mismatch_fails_and_leaves_nothing()
+    {
+        using var http = Authed("phone-1", await Pair());
+        await Upload(http, "t1", ("f1", "a.bin", [1, 2, 3]));
+        var done = await http.PostAsJsonAsync("/v1/transfers/t1/complete", new TransferCompleteRequest([new FileHash("f1", Sha([9]))]));
+        Assert.Equal(HttpStatusCode.Conflict, done.StatusCode);
+        Assert.Equal("HASH_MISMATCH", (await done.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        Assert.Empty(Directory.GetFiles(_saveRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Path_traversal_lands_inside_the_save_folder_and_names_are_kept_both()
+    {
+        using var http = Authed("phone-1", await Pair());
+        Directory.CreateDirectory(_saveRoot);
+        File.WriteAllText(Path.Combine(_saveRoot, "evil.txt"), "already here");
+        await Upload(http, "t1", ("f1", "../../evil.txt", [1]), ("f2", "C:\\Windows\\CON.txt", [2]));
+        (await http.PostAsJsonAsync("/v1/transfers/t1/complete",
+            new TransferCompleteRequest([new FileHash("f1", Sha([1])), new FileHash("f2", Sha([2]))]))).EnsureSuccessStatusCode();
+
+        Assert.Equal("already here", File.ReadAllText(Path.Combine(_saveRoot, "evil.txt")));
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(_saveRoot, "evil (1).txt")));
+        Assert.Equal([2], File.ReadAllBytes(Path.Combine(_saveRoot, "C", "Windows", "_CON.txt")));
+        Assert.False(File.Exists(Path.Combine(_dir, "evil.txt")));
+    }
+
+    [Fact]
+    public async Task Transfers_need_auth_and_belong_to_one_device()
+    {
+        using var one = Authed("phone-1", await Pair("phone-1"));
+        using var two = Authed("phone-2", await Pair("phone-2"));
+        await Upload(one, "t1", ("f1", "a.bin", [1]));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await two.PutAsync("/v1/transfers/t1/files/f1", new ByteArrayContent([1]))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await two.PostAsJsonAsync("/v1/transfers/t1/complete",
+            new TransferCompleteRequest([new FileHash("f1", Sha([1]))]))).StatusCode);
+        using var anon = Http();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsJsonAsync("/v1/transfers",
+            new TransferOfferData("t2", [new TransferFileInfo("f1", "a", 1, null)]))).StatusCode);
+    }
+
+    [Fact]
+    public async Task PC_to_phone_download_then_complete_marks_done()
+    {
+        using var http = Authed("phone-1", await Pair());
+        var folder = Directory.CreateDirectory(Path.Combine(_dir, "Holiday"));
+        var bytes = new byte[TransferManager.BufferSize + 5];
+        Random.Shared.NextBytes(bytes);
+        File.WriteAllBytes(Path.Combine(folder.FullName, "day1.jpg"), bytes);
+
+        var t = _transfers.CreateOutgoing("phone-1", [folder.FullName])!;
+        var file = Assert.Single(t.Files);
+        Assert.Equal("Holiday/day1.jpg", file.Info.RelativePath);
+
+        var got = await http.GetByteArrayAsync($"/v1/transfers/{t.Id}/files/{file.Info.FileId}");
+        Assert.Equal(bytes, got);
+        (await http.PostAsJsonAsync($"/v1/transfers/{t.Id}/complete",
+            new TransferCompleteRequest([new FileHash(file.Info.FileId, Sha(got))]))).EnsureSuccessStatusCode();
+        Assert.Equal(TransferState.Done, t.State);
+
+        using var other = Authed("phone-2", await Pair("phone-2"));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/v1/transfers/{t.Id}/files/{file.Info.FileId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancel_on_the_PC_removes_the_part_file()
+    {
+        using var http = Authed("phone-1", await Pair());
+        var offer = new TransferOfferData("t1", [new TransferFileInfo("f1", "big.bin", 10_000_000, null)]);
+        (await http.PostAsJsonAsync("/v1/transfers", offer)).EnsureSuccessStatusCode();
+        var body = new System.IO.Pipelines.Pipe();
+        var put = http.PutAsync("/v1/transfers/t1/files/f1", new StreamContent(body.Reader.AsStream()));
+        await body.Writer.WriteAsync(new byte[100_000]);
+        await body.Writer.FlushAsync();
+        while (_transfers.All.Single().DoneBytes == 0) await Task.Delay(20);
+
+        Assert.NotNull(_transfers.Cancel("t1"));
+        await body.Writer.CompleteAsync(); // a real sender keeps writing and hits the reset; this one just stops
+        try { await put; } catch (HttpRequestException) { } // the server may reset the stream
+        Assert.Equal(TransferState.Cancelled, _transfers.All.Single().State);
+        Assert.Empty(Directory.GetFiles(_saveRoot, "*", SearchOption.AllDirectories));
+    }
+
     [Fact]
     public async Task Pair_start_is_rate_limited_to_5_per_minute()
     {
@@ -285,7 +412,7 @@ public sealed class ServerTests : IAsyncLifetime
         var busy = ((IPEndPoint)listener.LocalEndpoint).Port;
         try
         {
-            await using var s = await CopyFerryServer.StartAsync(_cert, _pairing, _devices, _hub, busy, IPAddress.Loopback);
+            await using var s = await CopyFerryServer.StartAsync(_cert, _pairing, _devices, _hub, _transfers, busy, IPAddress.Loopback);
             Assert.InRange(s.Port, busy + 1, busy + CopyFerryServer.PortAttempts - 1);
         }
         finally { listener.Stop(); }

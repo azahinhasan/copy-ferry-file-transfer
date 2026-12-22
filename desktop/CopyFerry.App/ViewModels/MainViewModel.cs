@@ -14,11 +14,10 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(AppServices s)
     {
         _s = s;
-        Send = new SendViewModel();
+        Send = new SendViewModel(s);
         Devices = new DevicesViewModel(s, () => StartPairingCommand.Execute(null));
         Pair = new PairViewModel(s, () => SelectedPage = Devices);
-        Pages = [Send, new PlaceholderViewModel("Nav.Clipboard"), new PlaceholderViewModel("Nav.History"),
-                 Devices, new PlaceholderViewModel("Nav.Settings")];
+        Pages = [Send, new ClipboardViewModel(s), new PlaceholderViewModel("Nav.History"), Devices, new SettingsViewModel(s)];
         SelectedPage = Send;
 
         // Store and hub events arrive on server threads.
@@ -69,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
         Devices.Refresh();
         var list = _s.Devices.List();
         Send.HasDevice = list.Count > 0;
+        Send.CanSend = list.Any(d => _s.Hub.IsConnected(d.Id));
 
         if (SelectedPage == Pair)
         {

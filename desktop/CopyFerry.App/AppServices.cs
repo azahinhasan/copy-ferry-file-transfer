@@ -1,4 +1,6 @@
+using CopyFerry.Core.Clipboard;
 using CopyFerry.Core.Pairing;
+using CopyFerry.Core.Transfers;
 using CopyFerry.Core.Storage;
 using CopyFerry.Server;
 
@@ -10,5 +12,11 @@ public sealed record AppServices(
     DeviceStore Devices,
     PairingService Pairing,
     ConnectionHub Hub,
+    TransferManager Transfers,
+    ClipboardService Clipboard,
     string CertFingerprint,
-    int Port);
+    int Port)
+{
+    /// <summary>Paired devices with a live connection right now.</summary>
+    public IReadOnlyList<Device> Connected => Devices.List().Where(d => Hub.IsConnected(d.Id)).ToList();
+}
