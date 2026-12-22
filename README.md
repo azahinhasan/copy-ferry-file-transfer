@@ -98,25 +98,33 @@ Both screens show the same 6-digit code; tap *Yes, pair* on the phone and *Allow
 
 Once the phone shows **Connected**:
 
-**Files, phone to PC.** On the phone tap *Send files* (any file) or *Photos*, *Videos*, *Documents* or *Audio* to open a
-picker for just that kind. You can also share from any app: Share → *Send to PC*. Files land in `Downloads\CopyFerry` on the PC.
+**Files, phone to PC.** On the phone's *Home* tab tap *Choose files* to open Android's picker; the files go at once.
+You can also share from any app: Share → *Send to PC*. Files land in `Downloads\CopyFerry` on the PC.
 
-**Files, PC to phone.** Drop files or folders anywhere on the *Send files* page. Or click *Send files*, *Photos*, *Videos*,
-*Documents*, *Music and audio* or *Folder*. Folders keep their structure. Files land in `Download/CopyFerry` on the phone,
+**Files, PC to phone.** Drop files or folders anywhere on the PC window (it shows *Release to send*), or click *Choose files*.
+The small menu beside it has *Choose folder*. Folders keep their structure. Files land in `Download/CopyFerry` on the phone,
 with a notification you can tap to open.
 
-Both sides show progress, speed and time left, with *Cancel*, and *Open* or *Show in folder* when done.
-Each file is checked with SHA-256 before it is kept.
+Both sides show the newest rows under *Recent* with speed and time left, a cancel button while running, and a tick when done.
+Tap a received file to open it, or a failed send to retry. The ⋮ menu has *Send again* or *Show in folder*, and
+*Remove from history* (with *Undo*). Each file is checked with SHA-256 before it is kept.
 
-**Clipboard.** Text you copy on the PC appears on the phone's clipboard automatically. Android does not let apps read the
-clipboard in the background, so from the phone send it yourself: *Send clipboard* on the home screen or in the notification,
-Share → *Send to PC*, or *Send to PC* in the menu that appears when you select text. Both apps keep a list of the last day's clips
-(*Clipboard* on the PC; *Settings → Clipboard* on the phone). The PC can pause sync.
+**Accept files.** *Settings → Accept files* on either app: *Always* takes files at once; *Ask every time* shows
+*Accept* / *Reject* first. No answer in 60 s counts as a rejection.
 
-**History.** Every finished, failed or cancelled transfer is listed on the *History* page of both apps for 30 days. Filter by
-*Sent*, *Received* or *Failed*, or search by name. Received files can be opened; on the PC you can also send any earlier batch
-again. A failed or cancelled send has *Retry* (on the phone only for files picked in the app, not ones shared from another app).
-*Settings → Clear history* empties the list; the files themselves stay.
+**Clipboard.** Text you copy on the PC appears on the phone's clipboard automatically (*Sync clipboard* turns this off).
+Android does not let apps read the clipboard in the background, so from the phone send it yourself: *Send clipboard* on *Home*
+or in the notification, type or paste on the *Clips* tab, Share → *Send to PC*, or *Send to PC* in the text selection menu.
+Both apps list the last day's clips; tap one to copy it again. Pinned clips stay until you delete them.
+
+**History.** Every finished, failed or cancelled transfer is listed on the *History* page of both apps for 30 days, grouped by
+day. Filter by *Sent*, *Received* or *Failed*, or search by name. The eye button hides file names and clips (also
+*Settings → Hide names*), handy when sharing your screen. *Settings → Transfer history → Clear* empties the list; the files stay.
+
+**Appearance.** *Settings → Theme*: System, Light, Dark or Warm.
+
+**Phone background.** *Stay connected in background* keeps receiving while the app is closed; *Connect after restart*
+reconnects when the phone starts. Turn either off to save battery.
 
 **Start with Windows.** *Settings → Start with Windows* (on by default for the installed exe). CopyFerry then opens minimised
 when you sign in. Turn it off there at any time. Builds run from `bin\Debug` or `bin\Release` never turn it on by themselves.
