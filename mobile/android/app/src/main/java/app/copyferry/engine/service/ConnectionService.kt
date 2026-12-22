@@ -77,7 +77,7 @@ class ConnectionService : Service() {
     val disconnect = PendingIntent.getService(this, 1, Intent(this, ConnectionService::class.java).setAction(ACTION_DISCONNECT),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_stat_ferry)
+      .setSmallIcon(R.drawable.ic_stat_copyferry)
       .setContentTitle(text)
       .setContentIntent(open)
       .setOngoing(true)
