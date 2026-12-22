@@ -18,6 +18,18 @@ public class FixtureTests
     }
 
     [Fact]
+    public void Manual_pairing_code_matches_fixture()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Dir("pairing"), "manual-code.json")));
+        var o = doc.RootElement;
+        var pcNonce = CopyFerry.Core.Security.Secrets.FromBase64Url(o.GetProperty("pcNonce").GetString())!;
+        var phoneNonce = CopyFerry.Core.Security.Secrets.FromBase64Url(o.GetProperty("phoneNonce").GetString())!;
+        var fp = Convert.FromHexString(o.GetProperty("fp").GetString()!);
+        Assert.Equal(o.GetProperty("commitment").GetString(), CopyFerry.Core.Pairing.PairingCode.Commitment(pcNonce));
+        Assert.Equal(o.GetProperty("code").GetString(), CopyFerry.Core.Pairing.PairingCode.Compute(fp, pcNonce, phoneNonce));
+    }
+
+    [Fact]
     public void Hello_fixture_reads_as_HelloData()
     {
         var hello = Envelope.Parse(File.ReadAllBytes(Path.Combine(Dir("ws"), "hello.json"))).DataAs<HelloData>();

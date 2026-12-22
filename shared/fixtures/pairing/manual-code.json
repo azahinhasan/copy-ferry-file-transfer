@@ -1,0 +1,8 @@
+{
+  "_comment": "Manual pairing code (docs/PROTOCOL.md). code = first 4 bytes of SHA256(fp || pcNonce || phoneNonce) as a big-endian unsigned int, mod 1000000, 6 digits with leading zeros. fp is the 32 raw bytes, nonces are base64url-decoded.",
+  "fp": "a8bfc580a833cffdc9e9cc0e1ed5c2392bec99fea1d3ee897a69ab2aaf441ecb",
+  "pcNonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "phoneNonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "commitment": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+  "code": "584434"
+}

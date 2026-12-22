@@ -4,6 +4,8 @@ import app.copyferry.engine.net.Backoff
 import app.copyferry.engine.net.Envelope
 import app.copyferry.engine.net.MessageTypes
 import app.copyferry.engine.net.Pinning
+import app.copyferry.engine.pairing.ManualAddress
+import app.copyferry.engine.pairing.PairingCode
 import app.copyferry.engine.pairing.QrPayload
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -24,6 +26,25 @@ class EngineLogicTest {
     val files = File(fixtures, "ws").listFiles { f -> f.extension == "json" }!!
     assertTrue(files.isNotEmpty())
     for (f in files) assertEquals(f.nameWithoutExtension, Envelope.parse(f.readText()).type)
+  }
+
+  @Test fun manual_pairing_code_matches_the_shared_fixture() {
+    val o = JSONObject(File(fixtures, "pairing/manual-code.json").readText())
+    val pcNonce = PairingCode.unb64(o.getString("pcNonce"))
+    assertEquals(o.getString("commitment"), PairingCode.commitment(pcNonce))
+    assertEquals(o.getString("code"), PairingCode.compute(
+      PairingCode.unhex(o.getString("fp")), pcNonce, PairingCode.unb64(o.getString("phoneNonce"))))
+  }
+
+  @Test fun manual_address_parses_what_D04_shows() {
+    assertEquals(ManualAddress("192.168.0.10", 47820), ManualAddress.parse(" 192.168.0.10 "))
+    assertEquals(ManualAddress("192.168.0.10", 47821), ManualAddress.parse("192.168.0.10:47821"))
+    assertEquals(ManualAddress("fe80::1", 47822), ManualAddress.parse("[fe80::1]:47822"))
+    assertEquals(ManualAddress("fe80::1", 47820), ManualAddress.parse("fe80::1"))
+    assertNull(ManualAddress.parse(""))
+    assertNull(ManualAddress.parse("192.168.0.10:80"))
+    assertNull(ManualAddress.parse("192.168.0.10:abc"))
+    assertNull(ManualAddress.parse("evil.com/path"))
   }
 
   @Test fun hello_fixture_has_protocol_1() {

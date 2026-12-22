@@ -264,7 +264,7 @@ Turning off clipboard sync stops both directions for that device. Turning histor
 | M4 | Share sheet, Send to, folders, tray | UC-06, UC-07, UC-09 |
 | M5 | Clipboard | UC-14 to UC-16 |
 | M6 | Resume, cancel, verify, errors | UC-11 to UC-13 |
-| M7 | All settings, history, devices, manual pairing, mDNS | Remaining use cases |
+| M7 | All settings, history, devices, mDNS (manual pairing was built early, with M1) | Remaining use cases |
 | M8 | Accessibility, installer, signed APK, README | Full test pass |
 
 Until M7, the phone connects with the addresses in the QR code.

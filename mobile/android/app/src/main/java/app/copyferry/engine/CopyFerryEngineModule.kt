@@ -48,8 +48,22 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
         }
       }
       .addOnCanceledListener { promise.reject("CANCELLED", "Scan cancelled") }
-      // Usually no Google Play services: the user needs manual pairing (M7).
+      // Usually no Google Play services: the user can type the PC address instead.
       .addOnFailureListener { promise.reject("SCANNER_UNAVAILABLE", it.message) }
+  }
+
+  override fun startManualPair(address: String, promise: Promise) {
+    scope.launch {
+      try { promise.resolve(Engine.startManualPair(address)) }
+      catch (e: PairingException) { promise.reject(e.code, e.code) }
+    }
+  }
+
+  override fun confirmManualPair(accept: Boolean, promise: Promise) {
+    scope.launch {
+      try { promise.resolve(Engine.confirmManualPair(accept)) }
+      catch (e: PairingException) { promise.reject(e.code, e.code) }
+    }
   }
 
   override fun unpair(pcId: String, promise: Promise) {

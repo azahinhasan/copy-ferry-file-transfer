@@ -147,6 +147,83 @@ public sealed class ServerTests : IAsyncLifetime
         Assert.Empty(_devices.List());
     }
 
+    /// <summary>Accepts any certificate and remembers it, like the phone's first manual-pairing request.</summary>
+    static HttpClient CapturingHttp(Uri baseAddress, Action<string> seen) => new(new SocketsHttpHandler
+    {
+        SslOptions = { RemoteCertificateValidationCallback = (_, c, _, _) => { seen(CertificateStore.Fingerprint(new X509Certificate2(c!))); return true; } },
+    }) { BaseAddress = baseAddress };
+
+    [Fact]
+    public async Task Manual_pairing_both_sides_show_the_same_code()
+    {
+        _pairing.OpenWindow();
+        string? pcCode = null;
+        _pairing.Requested += r => { pcCode = r.Code; _pairing.Decide(r.Id, true); };
+        string seenFp = "";
+        using var http = CapturingHttp(Base, fp => seenFp = fp);
+
+        var start = await http.PostAsJsonAsync("/v1/pair/manual/start", new ManualStartRequest("phone-1", "Pixel 9", "android"));
+        start.EnsureSuccessStatusCode();
+        var s = (await start.Content.ReadFromJsonAsync<ManualStartResponse>())!;
+        Assert.Null(pcCode); // the PC asks only once the code exists
+
+        var phoneNonce = Secrets.Random32();
+        var reveal = await http.PostAsJsonAsync("/v1/pair/manual/reveal", new ManualRevealRequest(s.PairingId, Secrets.ToBase64Url(phoneNonce)));
+        reveal.EnsureSuccessStatusCode();
+        var pcNonce = Secrets.FromBase64Url((await reveal.Content.ReadFromJsonAsync<ManualRevealResponse>())!.PcNonce)!;
+
+        Assert.Equal(s.Commitment, PairingCode.Commitment(pcNonce));
+        Assert.Equal(_fp, seenFp);
+        Assert.Equal(pcCode, PairingCode.Compute(Convert.FromHexString(seenFp), pcNonce, phoneNonce));
+
+        // A second reveal must not hand out a new code.
+        var again = await http.PostAsJsonAsync("/v1/pair/manual/reveal", new ManualRevealRequest(s.PairingId, Secrets.ToBase64Url(Secrets.Random32())));
+        Assert.Equal(HttpStatusCode.Forbidden, again.StatusCode);
+
+        var finish = await http.PostAsJsonAsync("/v1/pair/finish", new PairFinishRequest(s.PairingId));
+        finish.EnsureSuccessStatusCode();
+        Assert.Single(_devices.List());
+    }
+
+    [Fact]
+    public async Task Manual_pairing_needs_the_open_window_and_uses_it_up()
+    {
+        using var http = Http();
+        var closed = await http.PostAsJsonAsync("/v1/pair/manual/start", new ManualStartRequest("phone-1", "Pixel 9", "android"));
+        Assert.Equal(HttpStatusCode.Conflict, closed.StatusCode);
+        Assert.Equal("PAIRING_CLOSED", (await closed.Content.ReadFromJsonAsync<ApiError>())!.Code);
+
+        var ticket = _pairing.OpenWindow();
+        (await http.PostAsJsonAsync("/v1/pair/manual/start", new ManualStartRequest("phone-1", "Pixel 9", "android"))).EnsureSuccessStatusCode();
+        var qr = await http.PostAsJsonAsync("/v1/pair/start", new PairStartRequest(ticket.Token, "phone-2", "Other", "android"));
+        Assert.Equal(HttpStatusCode.Unauthorized, qr.StatusCode);
+    }
+
+    [Fact]
+    public async Task Manual_finish_before_reveal_and_phone_cancel_store_nothing()
+    {
+        _pairing.OpenWindow();
+        var asked = new TaskCompletionSource<PairingRequest>();
+        _pairing.Requested += r => asked.TrySetResult(r);
+        using var http = Http();
+        var s = (await (await http.PostAsJsonAsync("/v1/pair/manual/start", new ManualStartRequest("phone-1", "Pixel 9", "android")))
+            .Content.ReadFromJsonAsync<ManualStartResponse>())!;
+
+        var early = await http.PostAsJsonAsync("/v1/pair/finish", new PairFinishRequest(s.PairingId));
+        Assert.Equal(HttpStatusCode.Forbidden, early.StatusCode);
+
+        _pairing.OpenWindow();
+        s = (await (await http.PostAsJsonAsync("/v1/pair/manual/start", new ManualStartRequest("phone-1", "Pixel 9", "android")))
+            .Content.ReadFromJsonAsync<ManualStartResponse>())!;
+        (await http.PostAsJsonAsync("/v1/pair/manual/reveal", new ManualRevealRequest(s.PairingId, Secrets.ToBase64Url(Secrets.Random32())))).EnsureSuccessStatusCode();
+        var r = await asked.Task;
+        (await http.PostAsJsonAsync("/v1/pair/cancel", new PairFinishRequest(s.PairingId))).EnsureSuccessStatusCode();
+        await PairingService.WhenDecided(r).WaitAsync(TimeSpan.FromSeconds(5)); // the PC dialog closes
+        var finish = await http.PostAsJsonAsync("/v1/pair/finish", new PairFinishRequest(s.PairingId));
+        Assert.Equal(HttpStatusCode.Forbidden, finish.StatusCode);
+        Assert.Empty(_devices.List());
+    }
+
     [Fact]
     public async Task Pair_start_is_rate_limited_to_5_per_minute()
     {

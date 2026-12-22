@@ -84,7 +84,11 @@ Emulators cannot scan the QR code. In a **debug** build you can hand the QR text
 adb shell am start -a android.intent.action.VIEW -d "copyferry-debug://pair?data=<url-encoded QR JSON>"
 ```
 
-Release builds have neither this intent nor the code path. Manual pairing by IP address arrives in milestone M7.
+Release builds have neither this intent nor the code path.
+
+Any build can also pair **by address**, with no camera: on the PC click *Pair a phone*, then on the phone type the
+address shown under the QR code (on an emulator use `10.0.2.2`, plus `:port` if the PC shows one) and tap *Connect*.
+Both screens show the same 6-digit code; tap *Yes, pair* on the phone and *Allow* on the PC.
 
 ## Tests and builds
 

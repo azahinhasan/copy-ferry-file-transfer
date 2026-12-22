@@ -7,18 +7,29 @@ namespace CopyFerry.Core.Pairing;
 /// <summary>Shown in the QR code (D-04). One use, expires after <see cref="PairingService.TokenLifetime"/>.</summary>
 public sealed record PairingTicket(string Token, DateTimeOffset ExpiresAt);
 
-/// <summary>A phone that presented a valid token and waits for the PC user to Allow (D-05).</summary>
+/// <summary>A phone that presented a valid token (or started manual pairing) and waits for the PC user to Allow (D-05).</summary>
 public sealed class PairingRequest(string id, string deviceId, string name, string platform)
 {
     public string Id { get; } = id;
     public string DeviceId { get; } = deviceId;
     public string Name { get; } = name;
     public string Platform { get; } = platform;
+    /// <summary>Manual pairing only: the 6 digits D-05 shows, set once the phone sent its nonce.</summary>
+    public string? Code { get; internal set; }
+    /// <summary>Manual pairing only: hex SHA-256 of the PC nonce, sent before the phone reveals its own.</summary>
+    public string? Commitment { get; private init; }
+    internal byte[]? PcNonce { get; private init; }
+
+    internal static PairingRequest Manual(string deviceId, string name, string platform)
+    {
+        var nonce = Secrets.Random32();
+        return new(Guid.NewGuid().ToString(), deviceId, name, platform) { PcNonce = nonce, Commitment = PairingCode.Commitment(nonce) };
+    }
     internal TaskCompletionSource<bool> Decision { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     internal int Finishing;
 }
 
-/// <summary>QR pairing (SPEC section 7). Manual pairing joins in M7.</summary>
+/// <summary>QR and manual pairing (SPEC section 7). One pairing per open window, whichever way it starts.</summary>
 public sealed class PairingService(DeviceStore devices, TimeProvider time)
 {
     public static readonly TimeSpan TokenLifetime = TimeSpan.FromSeconds(120);
@@ -58,18 +69,57 @@ public sealed class PairingService(DeviceStore devices, TimeProvider time)
             if (_ticket == null || time.GetUtcNow() >= _ticket.ExpiresAt) return null;
             if (!CryptographicOperations.FixedTimeEquals(Secrets.FromBase64Url(_ticket.Token), given)) return null;
             _ticket = null; // one use
-            request = new PairingRequest(Guid.NewGuid().ToString(), deviceId!, Clean(name), string.IsNullOrWhiteSpace(platform) ? "android" : Clean(platform));
+            request = new PairingRequest(Guid.NewGuid().ToString(), deviceId!, Clean(name), Platform(platform));
             _pending[request.Id] = request;
         }
-        // No answer within the timeout rejects, even if the phone never calls finish.
+        ExpireLater(request);
+        Requested?.Invoke(request);
+        return request;
+    }
+
+    /// <summary>
+    /// Manual pairing step 1 (no token: the open window is the permission). Null when the window is closed or the input is bad.
+    /// The PC user is asked only after <see cref="Reveal"/>, when the code exists.
+    /// </summary>
+    public PairingRequest? StartManual(string? deviceId, string? name, string? platform)
+    {
+        if (!IsValidId(deviceId) || string.IsNullOrWhiteSpace(name)) return null;
+        PairingRequest request;
+        lock (_lock)
+        {
+            if (_ticket == null || time.GetUtcNow() >= _ticket.ExpiresAt) return null;
+            _ticket = null; // one pairing per window
+            request = PairingRequest.Manual(deviceId!, Clean(name), Platform(platform));
+            _pending[request.Id] = request;
+        }
+        ExpireLater(request);
+        return request;
+    }
+
+    /// <summary>
+    /// Manual pairing step 2: takes the phone's nonce, works out the code with this PC's certificate and asks the PC user.
+    /// Returns the PC nonce for the phone to check against the commitment; null for an unknown id, a QR request or a second call.
+    /// </summary>
+    public byte[]? Reveal(string? requestId, string? phoneNonce, byte[] certFingerprint)
+    {
+        if (Secrets.FromBase64Url(phoneNonce) is not { Length: 32 } nonce) return null;
+        PairingRequest? r;
+        lock (_lock)
+        {
+            if (requestId == null || !_pending.TryGetValue(requestId, out r) || r.PcNonce == null || r.Code != null) return null;
+            r.Code = PairingCode.Compute(certFingerprint, r.PcNonce, nonce);
+        }
+        Requested?.Invoke(r);
+        return r.PcNonce;
+    }
+
+    // No answer within the timeout rejects, even if the phone never calls finish.
+    void ExpireLater(PairingRequest request) =>
         new CancellationTokenSource(DecisionTimeout, time).Token.Register(() =>
         {
             request.Decision.TrySetResult(false);
             lock (_lock) if (request.Finishing == 0) _pending.Remove(request.Id);
         });
-        Requested?.Invoke(request);
-        return request;
-    }
 
     public void Decide(string requestId, bool allow)
     {
@@ -85,7 +135,7 @@ public sealed class PairingService(DeviceStore devices, TimeProvider time)
     {
         PairingRequest? r;
         lock (_lock)
-            if (requestId == null || !_pending.TryGetValue(requestId, out r)) return null;
+            if (requestId == null || !_pending.TryGetValue(requestId, out r) || (r.PcNonce != null && r.Code == null)) return null; // manual: reveal first
         if (Interlocked.Exchange(ref r.Finishing, 1) == 1) return null; // only one finish per request
 
         bool allowed;
@@ -106,6 +156,8 @@ public sealed class PairingService(DeviceStore devices, TimeProvider time)
 
     /// <summary>Completes when the request is answered (or times out), so the UI can close its dialog.</summary>
     public static Task WhenDecided(PairingRequest r) => r.Decision.Task;
+
+    static string Platform(string? p) => string.IsNullOrWhiteSpace(p) ? "android" : Clean(p);
 
     static bool IsValidId(string? id) => id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 

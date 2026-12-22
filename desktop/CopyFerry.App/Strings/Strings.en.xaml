@@ -35,6 +35,7 @@
     <sys:String x:Key="Pair.NoNetwork">No network found. Connect this PC to Wi-Fi or a LAN.</sys:String>
     <sys:String x:Key="Allow.Title">Allow {0} to connect?</sys:String>
     <sys:String x:Key="Allow.Body">It can send and receive files and clipboard text.</sys:String>
+    <sys:String x:Key="Allow.CodeHint">Allow only if your phone shows the same code.</sys:String>
     <sys:String x:Key="Allow.Allow">Allow</sys:String>
     <sys:String x:Key="Allow.Reject">Reject</sys:String>
 

@@ -56,7 +56,7 @@ public sealed partial class MainViewModel : ObservableObject
     void AskAllow(PairingRequest r)
     {
         Pair.Stop();
-        var dialog = new AllowDialog(r.Name) { Owner = Application.Current.MainWindow };
+        var dialog = new AllowDialog(r.Name, r.Code) { Owner = Application.Current.MainWindow };
         // Closes itself if the phone gives up or 60 s pass.
         PairingService.WhenDecided(r).ContinueWith(_ => OnUi(() => { if (dialog.IsVisible) dialog.Close(); }));
         var allow = dialog.ShowDialog() == true;

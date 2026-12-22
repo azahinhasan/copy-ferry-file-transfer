@@ -31,8 +31,23 @@ object Pinning {
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
   }
 
-  fun client(fp: String, readTimeoutSec: Long = 30): OkHttpClient {
-    val tm = trustManager(fp)
+  fun client(fp: String, readTimeoutSec: Long = 30): OkHttpClient = build(trustManager(fp), readTimeoutSec)
+
+  /**
+   * Manual pairing's first request only (SPEC section 7): there is no QR code to pin from, so any certificate is
+   * accepted and its fingerprint reported. The 6-digit code both users compare is derived from that fingerprint,
+   * which is what authenticates it; every later request pins it with [client].
+   */
+  fun capturingClient(seen: (String) -> Unit): OkHttpClient = build(object : X509TrustManager {
+    override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+      if (chain.isEmpty()) throw CertificateException()
+      seen(fingerprint(chain[0].encoded))
+    }
+    override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException()
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+  }, 30)
+
+  private fun build(tm: X509TrustManager, readTimeoutSec: Long): OkHttpClient {
     val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), SecureRandom()) }
     return OkHttpClient.Builder()
       .sslSocketFactory(ssl.socketFactory, tm)

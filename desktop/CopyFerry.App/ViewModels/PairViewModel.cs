@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Strings;
 using CopyFerry.Core.Protocol;
+using CopyFerry.Core.Storage;
 using CopyFerry.Server.Network;
 using QRCoder;
 using System.IO;
@@ -38,7 +39,8 @@ public sealed partial class PairViewModel : PageViewModel
     {
         var hosts = LocalAddresses.ForPairing();
         HasNetwork = hosts.Count > 0;
-        Address = hosts.FirstOrDefault();
+        // What to type for manual pairing; the port only when it is not the default.
+        Address = hosts.FirstOrDefault() is { } h ? (_s.Port == SettingsStore.DefaultPort ? h : $"{h}:{_s.Port}") : null;
         var ticket = _s.Pairing.OpenWindow();
         _expiresAt = ticket.ExpiresAt;
         var json = JsonSerializer.Serialize(new

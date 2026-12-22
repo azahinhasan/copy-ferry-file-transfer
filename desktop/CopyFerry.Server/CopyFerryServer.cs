@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 
@@ -21,6 +22,10 @@ public sealed record PairStartRequest(string? Token, string? DeviceId, string? N
 public sealed record PairStartResponse(string PairingId);
 public sealed record PairFinishRequest(string? PairingId);
 public sealed record PairFinishResponse(string Secret, string PcId, string Name);
+public sealed record ManualStartRequest(string? DeviceId, string? Name, string? Platform);
+public sealed record ManualStartResponse(string PairingId, string Commitment);
+public sealed record ManualRevealRequest(string? PairingId, string? PhoneNonce);
+public sealed record ManualRevealResponse(string PcNonce);
 
 /// <summary>The HTTPS + WebSocket server inside the desktop process (SPEC sections 5 to 8). The PC is the only server.</summary>
 public sealed class CopyFerryServer : IAsyncDisposable
@@ -87,6 +92,27 @@ public sealed class CopyFerryServer : IAsyncDisposable
                 ? Results.Ok(new PairStartResponse(r.Id))
                 : Error(StatusCodes.Status401Unauthorized, "TOKEN_INVALID", "The pairing code is wrong, used or expired."))
             .RequireRateLimiting("pair");
+
+        // Manual pairing: the code each side shows uses the certificate it actually sees, so a man in the middle shows a different code.
+        var certFingerprint = SHA256.HashData(cert.RawData);
+
+        app.MapPost("/v1/pair/manual/start", (ManualStartRequest body) =>
+            pairing.StartManual(body.DeviceId, body.Name, body.Platform) is { } r
+                ? Results.Ok(new ManualStartResponse(r.Id, r.Commitment!))
+                : Error(StatusCodes.Status409Conflict, "PAIRING_CLOSED", "Open Pair a phone on the PC first."))
+            .RequireRateLimiting("pair");
+
+        app.MapPost("/v1/pair/manual/reveal", (ManualRevealRequest body) =>
+            pairing.Reveal(body.PairingId, body.PhoneNonce, certFingerprint) is { } pcNonce
+                ? Results.Ok(new ManualRevealResponse(Secrets.ToBase64Url(pcNonce)))
+                : Error(StatusCodes.Status403Forbidden, "PAIRING_REJECTED", "Pairing was rejected or timed out."));
+
+        // The phone user said the codes differ, or left the screen: close the PC dialog.
+        app.MapPost("/v1/pair/cancel", (PairFinishRequest body) =>
+        {
+            if (body.PairingId != null) pairing.Decide(body.PairingId, false);
+            return Results.NoContent();
+        });
 
         app.MapPost("/v1/pair/finish", async (PairFinishRequest body, CancellationToken ct) =>
             await pairing.FinishAsync(body.PairingId, ct) is { } secret

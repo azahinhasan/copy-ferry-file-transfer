@@ -23,6 +23,10 @@ export interface Spec extends TurboModule {
   getState(): EngineState;
   /** Opens the Google code scanner and pairs. Resolves with the PC name; rejects with an error code. */
   scanAndPair(): Promise<string>;
+  /** Manual pairing with the address D-04 shows. Resolves with the 6-digit code to compare; rejects with an error code. */
+  startManualPair(address: string): Promise<string>;
+  /** true when the codes match: waits for Allow and resolves with the PC name. false cancels and resolves with "". */
+  confirmManualPair(accept: boolean): Promise<string>;
   unpair(pcId: string): Promise<void>;
   /** Retry now; also re-checks permissions. */
   reconnect(): void;

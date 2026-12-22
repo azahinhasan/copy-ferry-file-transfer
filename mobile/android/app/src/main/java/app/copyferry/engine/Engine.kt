@@ -12,6 +12,9 @@ import app.copyferry.engine.net.MessageTypes
 import app.copyferry.engine.net.PcConnection
 import app.copyferry.engine.net.StopReason
 import app.copyferry.engine.net.helloData
+import app.copyferry.engine.pairing.ManualAddress
+import app.copyferry.engine.pairing.ManualSession
+import app.copyferry.engine.pairing.PairResult
 import app.copyferry.engine.pairing.PairingClient
 import app.copyferry.engine.pairing.PairingException
 import app.copyferry.engine.pairing.QrPayload
@@ -91,13 +94,35 @@ object Engine {
   suspend fun pairFromQr(text: String): String = withContext(Dispatchers.IO) {
     if (!hasLocalNetworkPermission()) throw PairingException("LOCAL_NETWORK_DENIED")
     val qr = QrPayload.parse(text) ?: throw PairingException("NOT_A_COPYFERRY_CODE")
-    val result = PairingClient(deviceId, deviceName).pair(qr)
+    save(PairingClient(deviceId, deviceName).pair(qr), qr.fp, qr.hosts, qr.port)
+  }
+
+  @Volatile private var manual: ManualSession? = null
+
+  /** Manual pairing (no camera), step 1. Returns the 6-digit code to compare with the PC, or throws [PairingException]. */
+  suspend fun startManualPair(address: String): String = withContext(Dispatchers.IO) {
+    if (!hasLocalNetworkPermission()) throw PairingException("LOCAL_NETWORK_DENIED")
+    val addr = ManualAddress.parse(address) ?: throw PairingException("BAD_ADDRESS")
+    confirmManualPair(false) // drop an earlier attempt
+    PairingClient(deviceId, deviceName).startManual(addr).also { manual = it }.code
+  }
+
+  /** Step 2: [accept] when the codes match. Returns the PC name ("" when cancelled), or throws [PairingException]. */
+  suspend fun confirmManualPair(accept: Boolean): String = withContext(Dispatchers.IO) {
+    val s = manual ?: return@withContext ""
+    manual = null
+    val client = PairingClient(deviceId, deviceName)
+    if (!accept) { client.cancelManual(s); return@withContext "" }
+    save(client.finishManual(s), s.fp, listOf(s.host), s.port)
+  }
+
+  private suspend fun save(result: PairResult, fp: String, hosts: List<String>, port: Int): String {
     db.pcs().upsert(PcEntity(
       id = result.pcId, name = result.name, secret = SecretBox.seal(result.secret.toByteArray()),
-      certFingerprint = qr.fp, hosts = qr.hosts.joinToString(","), port = qr.port,
+      certFingerprint = fp, hosts = hosts.joinToString(","), port = port,
       lastAddress = result.host, pairedAt = System.currentTimeMillis(), lastSeenAt = null))
     stickyError = null
-    result.name
+    return result.name
   }
 
   /** Tells the PC (if connected), then forgets it (SPEC section 7). */
