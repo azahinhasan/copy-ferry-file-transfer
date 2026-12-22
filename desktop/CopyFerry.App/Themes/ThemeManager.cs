@@ -80,6 +80,14 @@ public static class ThemeManager
     /// <summary>Paints the title bar in the theme's colours, not the Windows accent. Call once the window has a handle.</summary>
     public static void ApplyTitleBar(Window w) => ApplyTitleBar(w, Palettes[Effective]);
 
+    /// <summary>The text options MainWindow.xaml sets, for windows built in code (REDESIGN section 3).</summary>
+    public static void SmoothText(Window w)
+    {
+        TextOptions.SetTextFormattingMode(w, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(w, TextRenderingMode.Grayscale);
+        TextOptions.SetTextHintingMode(w, TextHintingMode.Auto);
+    }
+
     static void ApplyTitleBar(Window w, string[] colors)
     {
         var hwnd = new WindowInteropHelper(w).Handle;

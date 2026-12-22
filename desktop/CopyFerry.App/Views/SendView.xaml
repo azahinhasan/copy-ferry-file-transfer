@@ -7,13 +7,12 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="{DynamicResource PagePadding}">
         <StackPanel>
             <v:Headline x:Name="Headline" Margin="0,0,0,20">
-                <TextBlock x:Name="First" Style="{StaticResource Huge}" Text="{DynamicResource Send.Word}" />
-                <!-- The word slides inside a clipped line. -->
-                <Grid ClipToBounds="True" Margin="0,0,0,-14">
-                    <TextBlock x:Name="Word" Style="{StaticResource Huge}" Padding="0,0,0,14">
-                        <TextBlock.RenderTransform><TranslateTransform x:Name="WordMove" /></TextBlock.RenderTransform>
-                        <Run x:Name="WordText" /><Run Text="." Foreground="{DynamicResource Accent}" />
-                    </TextBlock>
+                <c:VectorText x:Name="First" Style="{StaticResource Huge}" Text="{DynamicResource Send.Word}" HorizontalAlignment="Left" />
+                <!-- The word slides inside a clipped line; the 14 px below keeps descenders inside the clip. -->
+                <Grid x:Name="Line" ClipToBounds="True" Margin="0,0,0,-14">
+                    <c:VectorText x:Name="Word" Style="{StaticResource Huge}" Dot="." DotBrush="{DynamicResource Accent}" Margin="0,0,0,14" HorizontalAlignment="Left">
+                        <c:VectorText.RenderTransform><TranslateTransform x:Name="WordMove" /></c:VectorText.RenderTransform>
+                    </c:VectorText>
                 </Grid>
             </v:Headline>
 

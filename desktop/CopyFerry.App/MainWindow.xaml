@@ -9,7 +9,8 @@
         Icon="/Assets/app.ico" Title="{DynamicResource App.Name}"
         Width="1100" Height="700" MinWidth="520" MinHeight="480" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="{DynamicResource Font}" FontSize="14"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" AllowDrop="True">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Auto"
+        UseLayoutRounding="True" AllowDrop="True">
     <Window.Resources>
         <Thickness x:Key="PagePadding">32,28</Thickness>
         <Visibility x:Key="NavLabelVis">Visible</Visibility>

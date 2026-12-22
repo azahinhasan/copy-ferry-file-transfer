@@ -150,6 +150,7 @@ public partial class App : Application
         w.SetResourceReference(Control.BackgroundProperty, "Bg");
         w.SetResourceReference(Control.ForegroundProperty, "Text");
         w.SetResourceReference(Control.FontFamilyProperty, "Font");
+        ThemeManager.SmoothText(w);
         w.SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(w);
         ok.Click += (_, _) => w.Close();
         w.ShowDialog();

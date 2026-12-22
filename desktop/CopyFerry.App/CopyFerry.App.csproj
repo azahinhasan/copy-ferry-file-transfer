@@ -34,6 +34,9 @@
     <Product>Copy Ferry File Transfer</Product>
     <AssemblyTitle>Copy Ferry File Transfer</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003 asks WinForms apps to set DPI in code; WPF owns startup here (WinForms is only the tray icon), so the manifest is the right place. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 
 </Project>

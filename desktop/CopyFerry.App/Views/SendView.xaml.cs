@@ -21,7 +21,7 @@ public partial class SendView : UserControl
     public SendView()
     {
         InitializeComponent();
-        WordText.Text = _words[0];
+        Word.Text = _words[0];
         _timer.Tick += (_, _) => Next();
         // The loop runs only while the page shows in a visible window (REDESIGN section 7).
         IsVisibleChanged += (_, _) => UpdateLoop();
@@ -51,28 +51,36 @@ public partial class SendView : UserControl
     void Fit(double width)
     {
         var size = Math.Clamp(width * 0.095, 50, 84);
-        foreach (var t in new[] { First, Word })
-        {
-            t.FontSize = size;
-            t.LineHeight = size;
-        }
+        First.FontSize = size;
+        Word.FontSize = size;
     }
 
     /// <summary>The old word leaves upward (250 ms), the new one rises in (450 ms).</summary>
     void Next()
     {
-        var h = Math.Max(Word.ActualHeight, 1);
+        var h = Math.Max(Line.ActualHeight, 1);
         var leave = new DoubleAnimation(0, -0.7 * h, TimeSpan.FromMilliseconds(250)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } };
         var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250));
         leave.Completed += (_, _) =>
         {
             _index = (_index + 1) % _words.Length;
-            WordText.Text = _words[_index];
-            WordMove.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0.6 * h, 0, TimeSpan.FromMilliseconds(450)) { EasingFunction = Motion.Out });
+            Word.Text = _words[_index];
+            var rise = new DoubleAnimation(0.6 * h, 0, TimeSpan.FromMilliseconds(450)) { EasingFunction = Motion.Out };
+            rise.Completed += (_, _) => Rest();
+            WordMove.BeginAnimation(TranslateTransform.YProperty, rise);
             Word.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)) { EasingFunction = Motion.Out });
         };
         WordMove.BeginAnimation(TranslateTransform.YProperty, leave);
         Word.BeginAnimation(OpacityProperty, fade);
+    }
+
+    /// <summary>Drops the held animations and pins the word at exactly Y = 0 and Opacity = 1.</summary>
+    void Rest()
+    {
+        WordMove.BeginAnimation(TranslateTransform.YProperty, null);
+        Word.BeginAnimation(OpacityProperty, null);
+        WordMove.Y = 0;
+        Word.Opacity = 1;
     }
 
     void OpenChoices(object sender, RoutedEventArgs e)

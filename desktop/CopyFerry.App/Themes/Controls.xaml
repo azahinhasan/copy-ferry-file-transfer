@@ -21,11 +21,10 @@
     </Style>
 
     <!-- ===== Type ===== -->
-    <Style x:Key="Huge" TargetType="TextBlock">
+    <!-- The headline is drawn as shapes, so it stays smooth while it moves (REDESIGN section 3). -->
+    <Style x:Key="Huge" TargetType="c:VectorText">
         <Setter Property="FontSize" Value="84" />
         <Setter Property="FontWeight" Value="ExtraBold" />
-        <Setter Property="LineHeight" Value="84" />
-        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
     <Style x:Key="PageTitle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="30" />
@@ -353,7 +352,11 @@
     </Style>
 
     <!-- ===== Small menu (row ⋮ and Choose files ▾) ===== -->
+    <!-- Popups are separate windows, so they repeat the text options set on the main window (REDESIGN section 3). -->
     <Style TargetType="ContextMenu">
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextHintingMode" Value="Auto" />
         <Setter Property="Background" Value="{DynamicResource Bg}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="FontFamily" Value="{DynamicResource Font}" />
@@ -390,6 +393,9 @@
     </Style>
 
     <Style TargetType="ToolTip">
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextHintingMode" Value="Auto" />
         <Setter Property="Background" Value="{DynamicResource Text}" />
         <Setter Property="Foreground" Value="{DynamicResource Bg}" />
         <Setter Property="FontFamily" Value="{DynamicResource Font}" />
