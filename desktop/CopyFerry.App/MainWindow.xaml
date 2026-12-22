@@ -44,7 +44,7 @@
                             FocusVisualStyle="{StaticResource FocusRing}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border x:Name="B" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Padding="10" MinHeight="56" Background="Transparent">
+                                <Border x:Name="B" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="10" MinHeight="56" Background="Transparent">
                                     <ContentPresenter />
                                 </Border>
                                 <ControlTemplate.Triggers>
@@ -55,17 +55,17 @@
                             </ControlTemplate>
                         </Button.Template>
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="36" Height="36" CornerRadius="4" Background="{DynamicResource Tint}">
+                            <Border Width="36" Height="36" CornerRadius="{StaticResource Radius}" Background="{DynamicResource Tint}">
                                 <c:Icon Kind="phone" Foreground="{DynamicResource Accent}" />
                             </Border>
                             <StackPanel Margin="11,0,0,0" VerticalAlignment="Center" Visibility="{DynamicResource NavLabelVis}" MaxWidth="120">
                                 <TextBlock Style="{StaticResource RowTitle}" Text="{Binding Name}" />
                                 <StackPanel Orientation="Horizontal">
                                     <Grid Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
-                                        <Ellipse Fill="{DynamicResource Ok}" t:Motion.Pulse="{Binding Connected}" Opacity="0" />
-                                        <Ellipse>
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
+                                        <Rectangle Fill="{DynamicResource Ok}" t:Motion.Pulse="{Binding Connected}" Opacity="0" />
+                                        <Rectangle>
+                                            <Rectangle.Style>
+                                                <Style TargetType="Rectangle">
                                                     <Setter Property="Fill" Value="{DynamicResource Muted}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Connected}" Value="True">
@@ -73,8 +73,8 @@
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
+                                            </Rectangle.Style>
+                                        </Rectangle>
                                     </Grid>
                                     <TextBlock Style="{StaticResource Secondary}" Text="{Binding StateText}" />
                                 </StackPanel>
@@ -105,7 +105,7 @@
 
         <!-- Drop anywhere: "Release to send". -->
         <Grid x:Name="DropLayer" Margin="10" Background="{DynamicResource Bg}" IsHitTestVisible="False" Visibility="Collapsed">
-            <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="3" StrokeDashArray="3 2" RadiusX="10" RadiusY="10" />
+            <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="3" StrokeDashArray="3 2" RadiusX="{Binding TopLeft, Source={StaticResource Radius}}" RadiusY="{Binding TopLeft, Source={StaticResource Radius}}" />
             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="34" FontWeight="ExtraBold" Text="{DynamicResource Send.Release}" />
         </Grid>
 
@@ -113,7 +113,7 @@
 
         <!-- Dialog: scrim, then a 440 card that rises in 300 ms. -->
         <Grid x:Name="DialogLayer" Background="#77000000" Visibility="Collapsed">
-            <Border x:Name="DialogCard" Background="{DynamicResource Bg}" CornerRadius="6" Padding="24" MaxWidth="440" Margin="18"
+            <Border x:Name="DialogCard" Background="{DynamicResource Bg}" CornerRadius="{StaticResource Radius}" Padding="24" MaxWidth="440" Margin="18"
                     HorizontalAlignment="Center" VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Cycle"
                     KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">

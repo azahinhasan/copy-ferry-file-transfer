@@ -22,6 +22,7 @@ public sealed class Tray : IDisposable
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(Text.Get("Tray.Open"), null, (_, _) => window.Reveal());
         menu.Items.Add(Text.Get("Tray.Quit"), null, (_, _) => Quit());
+        menu.Opened += (_, _) => ThemeManager.SquareCorners(menu.Handle);
         _icon = new Forms.NotifyIcon { Text = Text.Get("App.Name"), ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.Reveal(); };
         _icon.BalloonTipClicked += (_, _) => window.Reveal();

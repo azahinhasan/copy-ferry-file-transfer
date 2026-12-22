@@ -1,3 +1,4 @@
+using CopyFerry.App.Themes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -48,7 +49,7 @@ public sealed class Icon : Control
 
     readonly Path _path = new()
     {
-        StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+        StrokeStartLineCap = PenLineCap.Square, StrokeEndLineCap = PenLineCap.Square, StrokeLineJoin = PenLineJoin.Miter,
     };
 
     public Icon()
@@ -86,14 +87,14 @@ public sealed class Mark : ContentControl
         IsTabStop = false;
         Width = Height = 30;
         var canvas = new Canvas { Width = 72, Height = 72 };
-        var bg = new Rectangle { Width = 72, Height = 72, RadiusX = 18, RadiusY = 18 };
+        var bg = new Rectangle { Width = 72, Height = 72, RadiusX = ThemeManager.Radius.TopLeft, RadiusY = ThemeManager.Radius.TopLeft };
         bg.SetResourceReference(Shape.FillProperty, "Accent");
         var ship = new Path { Data = Geometry.Parse("M24 10H40L50 20V40H24ZM9 44H63L54 56H18Z") };
         ship.SetResourceReference(Shape.FillProperty, "OnAccent");
         var wave = new Path
         {
             Data = Geometry.Parse("M16 62Q21 58 26 62Q31 66 36 62Q41 58 46 62Q51 66 56 62"),
-            StrokeThickness = 3.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            StrokeThickness = 3.5, StrokeStartLineCap = PenLineCap.Square, StrokeEndLineCap = PenLineCap.Square,
         };
         wave.SetResourceReference(Shape.StrokeProperty, "OnAccent");
         canvas.Children.Add(bg);

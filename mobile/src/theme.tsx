@@ -42,7 +42,8 @@ export const type = {
 
 /** Minimum touch target (REDESIGN section 9). */
 export const minTarget = 44;
-export const radius = {control: 4, sheet: 20};
+/** The one corner radius for every shape (REDESIGN section 3): square everywhere. */
+export const radius = 0;
 
 /** "Out" easing, cubic-bezier(0.2, 0.8, 0.2, 1). */
 export const out = Easing.bezier(0.2, 0.8, 0.2, 1);

@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
   list: {paddingBottom: 110},
   tools: {flexDirection: 'row', alignItems: 'center', gap: 6},
   filters: {flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 10},
-  filter: {minHeight: minTarget, paddingHorizontal: 14, borderRadius: radius.control, justifyContent: 'center'},
+  filter: {minHeight: minTarget, paddingHorizontal: 14, borderRadius: radius, justifyContent: 'center'},
   filterText: {fontSize: 14},
   loading: {marginTop: 40},
 });

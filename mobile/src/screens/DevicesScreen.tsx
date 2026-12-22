@@ -9,7 +9,7 @@ import {ago} from '../format';
 import type {RootProps} from '../navigation';
 import type {PcState} from '../native/NativeCopyFerryEngine';
 import {t} from '../strings';
-import {useColors} from '../theme';
+import {radius, useColors} from '../theme';
 
 const state = (pc: PcState) =>
   pc.status === 'connected' ? t('devConnected')
@@ -50,6 +50,6 @@ export function DevicesScreen({navigation}: RootProps<'Devices'>) {
 const styles = StyleSheet.create({
   flex: {flex: 1},
   row: {flexDirection: 'row', alignItems: 'center', gap: 12},
-  icon: {width: 36, height: 36, borderRadius: 4, alignItems: 'center', justifyContent: 'center'},
+  icon: {width: 36, height: 36, borderRadius: radius, alignItems: 'center', justifyContent: 'center'},
   actions: {marginTop: 18},
 });

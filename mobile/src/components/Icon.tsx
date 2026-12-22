@@ -1,7 +1,7 @@
 // Line icons from the redesign prototype (24 x 24, 1.9 stroke, round caps), and the app mark (icons/app/svg/mark.svg).
 import React from 'react';
 import Svg, {Path, Rect} from 'react-native-svg';
-import {useColors} from '../theme';
+import {radius, useColors} from '../theme';
 
 const P = {
   send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
@@ -34,7 +34,7 @@ export function Icon({name, size = 20, color}: {name: IconName; size?: number; c
   const c = useColors();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessible={false}>
-      <Path d={P[name]} stroke={color ?? c.text} strokeWidth={name === 'more' ? 3 : 1.9} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={P[name]} stroke={color ?? c.text} strokeWidth={name === 'more' ? 3 : 1.9} strokeLinecap="square" strokeLinejoin="miter" />
     </Svg>
   );
 }
@@ -44,9 +44,9 @@ export function Mark({size = 30}: {size?: number}) {
   const c = useColors();
   return (
     <Svg width={size} height={size} viewBox="18 18 72 72" accessible={false}>
-      <Rect x={18} y={18} width={72} height={72} rx={18} fill={c.accent} />
+      <Rect x={18} y={18} width={72} height={72} rx={radius} fill={c.accent} />
       <Path d="M42 28H58L68 38V58H42ZM27 62H81L72 74H36Z" fill={c.onAccent} />
-      <Path d="M34 80Q39 76 44 80T54 80T64 80T74 80" fill="none" stroke={c.onAccent} strokeWidth={3.5} strokeLinecap="round" />
+      <Path d="M34 80Q39 76 44 80T54 80T64 80T74 80" fill="none" stroke={c.onAccent} strokeWidth={3.5} strokeLinecap="square" />
     </Svg>
   );
 }

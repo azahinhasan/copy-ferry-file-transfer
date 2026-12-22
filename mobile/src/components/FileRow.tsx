@@ -5,7 +5,7 @@ import Animated, {Easing, FadeInUp, useAnimatedProps, useAnimatedStyle, useShare
 import Svg, {Path} from 'react-native-svg';
 import type {RowState} from '../format';
 import {t} from '../strings';
-import {font, out, timing, type, useColors} from '../theme';
+import {font, out, radius, timing, type, useColors} from '../theme';
 import {Icon, kindOf} from './Icon';
 import {IconButton} from './ui';
 
@@ -95,7 +95,7 @@ function Tick({draw}: {draw: boolean}) {
   return (
     <Animated.View style={pop}>
       <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-        <AnimatedPath d="M5 12l5 5 9-10" stroke={c.accent} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={24} animatedProps={props} />
+        <AnimatedPath d="M5 12l5 5 9-10" stroke={c.accent} strokeWidth={1.9} strokeLinecap="square" strokeLinejoin="miter" strokeDasharray={24} animatedProps={props} />
       </Svg>
     </Animated.View>
   );
@@ -104,7 +104,7 @@ function Tick({draw}: {draw: boolean}) {
 const styles = StyleSheet.create({
   row: {borderBottomWidth: 1},
   line: {flexDirection: 'row', alignItems: 'center', gap: 4},
-  go: {flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 4},
+  go: {flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius},
   text: {flex: 1, minWidth: 0},
   pct: {fontSize: 14, fontVariant: ['tabular-nums']},
   track: {height: 4, marginTop: -2, overflow: 'hidden'},

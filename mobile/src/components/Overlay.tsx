@@ -172,16 +172,16 @@ function Flight({kind, dir, done}: {kind: IconName; dir: 'out' | 'in'; done: () 
 
 const styles = StyleSheet.create({
   toasts: {position: 'absolute', left: 14, right: 14, alignItems: 'center', gap: 8},
-  toast: {flexDirection: 'row', alignItems: 'center', borderRadius: radius.control, paddingLeft: 16, paddingRight: 6, minHeight: minTarget, maxWidth: '100%'},
+  toast: {flexDirection: 'row', alignItems: 'center', borderRadius: radius, paddingLeft: 16, paddingRight: 6, minHeight: minTarget, maxWidth: '100%'},
   toastText: {paddingVertical: 10, paddingRight: 10, flexShrink: 1, fontSize: 14},
   toastButton: {minHeight: 38, minWidth: minTarget, paddingHorizontal: 10, justifyContent: 'center'},
   underline: {textDecorationLine: 'underline', fontSize: 14},
   scrim: {flex: 1, backgroundColor: '#0007', justifyContent: 'flex-end'},
-  sheet: {borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 24},
+  sheet: {borderTopLeftRadius: radius, borderTopRightRadius: radius, padding: 24},
   sheetTitle: {fontSize: 22, letterSpacing: -0.4, marginBottom: 6},
   sheetBody: {fontSize: 14, lineHeight: 20},
   sheetActions: {marginTop: 18, gap: 12},
   menuItem: {minHeight: 52, justifyContent: 'center', borderBottomWidth: 1, paddingHorizontal: 4},
   menuText: {fontSize: 15},
-  fly: {position: 'absolute', left: 0, top: 0, width: 52, height: 52, borderRadius: 6, alignItems: 'center', justifyContent: 'center'},
+  fly: {position: 'absolute', left: 0, top: 0, width: 52, height: 52, borderRadius: radius, alignItems: 'center', justifyContent: 'center'},
 });

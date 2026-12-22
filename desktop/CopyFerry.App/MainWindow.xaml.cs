@@ -174,7 +174,7 @@ public partial class MainWindow : Window, IUiHost
         label.SetResourceReference(TextBlock.ForegroundProperty, "Bg");
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
         var row = new DockPanel();
-        var box = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(16, 4, 6, 4), MinHeight = 44, Margin = new Thickness(0, 8, 0, 0), Child = row, HorizontalAlignment = HorizontalAlignment.Center };
+        var box = new Border { CornerRadius = ThemeManager.Radius, Padding = new Thickness(16, 4, 6, 4), MinHeight = 44, Margin = new Thickness(0, 8, 0, 0), Child = row, HorizontalAlignment = HorizontalAlignment.Center };
         box.SetResourceReference(Border.BackgroundProperty, "Text");
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
@@ -232,7 +232,7 @@ public partial class MainWindow : Window, IUiHost
     {
         var icon = new Icon { Kind = kind, Size = 24 };
         icon.SetResourceReference(ForegroundProperty, "OnAccent");
-        var square = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(6), Child = icon, RenderTransformOrigin = new Point(0.5, 0.5) };
+        var square = new Border { Width = 52, Height = 52, CornerRadius = ThemeManager.Radius, Child = icon, RenderTransformOrigin = new Point(0.5, 0.5) };
         square.SetResourceReference(Border.BackgroundProperty, "Accent");
         var scale = new ScaleTransform();
         var move = new TranslateTransform(from.X - 26, from.Y - 26);

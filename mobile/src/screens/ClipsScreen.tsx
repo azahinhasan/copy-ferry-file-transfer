@@ -10,7 +10,7 @@ import {ago} from '../format';
 import type {ClipState} from '../native/NativeCopyFerryEngine';
 import {useSwitch} from '../prefs';
 import {t, type StringKey} from '../strings';
-import {out, type, useColors} from '../theme';
+import {out, radius, type, useColors} from '../theme';
 
 export function ClipsScreen() {
   const s = useEngine();
@@ -95,6 +95,6 @@ function ClipRow({clip, pc, onDelete}: {clip: ClipState; pc: string; onDelete: (
 const styles = StyleSheet.create({
   form: {flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 6},
   row: {flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1},
-  go: {flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 4},
+  go: {flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius},
   text: {flex: 1, minWidth: 0},
 });

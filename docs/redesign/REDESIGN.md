@@ -13,7 +13,7 @@ Order of authority: this file, then `prototype.html`, then the older `docs/SPEC.
 Files here:
 - `prototype.html`: working reference for both apps and all three themes
 - `icons/app/`: launcher, notification, exe and tray icons
-- `icons/ui/`: the line icons used inside the app (24 x 24, stroke 1.9, round caps)
+- `icons/ui/`: the line icons used inside the app (24 x 24, stroke 1.9; drawn in the app with square caps and mitre joins, see section 3)
 - `fonts/`: Inter TTF files and licence
 
 ## 1. Principles
@@ -53,7 +53,15 @@ Bangla file names must fall back to a system Bangla font.
 - `app.manifest` declares PerMonitorV2 DPI awareness, so text is drawn at each monitor's own scale instead of stretched.
 - Inter loads as its real 400, 500, 600, 700 and 800 faces, never a fallback font or simulated bold. `FontTests` checks this.
 
-Corners: 4 for controls, 20 for the top of phone sheets, 6 for desktop dialogs. Buttons 50 high, small buttons and icon buttons at least 44. Sidebar 218 wide, collapsing to a 64 icon rail when the window is narrower than 700. Desktop content padding 28 x 32; phone 20.
+Buttons 50 high, small buttons and icon buttons at least 44. Sidebar 218 wide, collapsing to a 64 icon rail when the window is narrower than 700. Desktop content padding 28 x 32; phone 20.
+
+**Corners are square (radius 0) everywhere in both apps.** That covers buttons, sidebar selection and hover, cards, inputs, dropdowns, menus, tooltips, dialogs, phone sheets, messages (toasts), switches and their knobs, checkboxes, progress bars, focus outlines, the connected dot and the in-app logo.
+
+- One token sets it: `Radius` in `desktop/CopyFerry.App/Themes/Controls.xaml` (code uses `ThemeManager.Radius`) and `radius` in `mobile/src/theme.tsx`. Never write a corner radius as a number.
+- UI icons use square line caps and mitre joins. Real circles in an icon, such as the clock, stay round.
+- Windows: every window, the tray menu included, sets `DWMWA_WINDOW_CORNER_PREFERENCE` to `DWMWCP_DONOTROUND` (`ThemeManager.SquareCorners`). Windows 10 returns an error, which is ignored.
+- Android: a press ripple, if one is added, is clipped to the square button (`android_ripple` with `borderless: false`). Content stays inside the safe area so the phone's rounded screen corners do not cut it off.
+- The launcher icons keep their own shape.
 
 ## 4. Structure
 | Desktop sidebar | Phone tabs |

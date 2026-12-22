@@ -77,7 +77,17 @@ public static class ThemeManager
     public static bool TaskbarIsLight() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
 
-    /// <summary>Paints the title bar in the theme's colours, not the Windows accent. Call once the window has a handle.</summary>
+    /// <summary>The one corner radius (Themes/Controls.xaml), for shapes built in code.</summary>
+    public static CornerRadius Radius => (CornerRadius)Application.Current.FindResource("Radius");
+
+    /// <summary>Asks Windows 11 not to round the window's corners. Windows 10 returns an error, which is ignored.</summary>
+    public static void SquareCorners(nint hwnd)
+    {
+        int square = 1; // DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref square, sizeof(int));
+    }
+
+    /// <summary>Paints the title bar in the theme's colours, not the Windows accent, and squares the corners. Call once the window has a handle.</summary>
     public static void ApplyTitleBar(Window w) => ApplyTitleBar(w, Palettes[Effective]);
 
     /// <summary>The text options MainWindow.xaml sets, for windows built in code (REDESIGN section 3).</summary>
@@ -92,6 +102,7 @@ public static class ThemeManager
     {
         var hwnd = new WindowInteropHelper(w).Handle;
         if (hwnd == 0) return;
+        SquareCorners(hwnd);
         int dark = IsDark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
         // Windows 11 only; Windows 10 ignores these and keeps the dark/light caption above.
