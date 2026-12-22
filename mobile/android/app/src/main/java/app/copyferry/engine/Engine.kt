@@ -7,8 +7,10 @@ import android.os.Build
 import app.copyferry.BuildConfig
 import android.net.Uri
 import app.copyferry.engine.clipboard.ClipItem
+import app.copyferry.engine.clipboard.ClipStore
 import app.copyferry.engine.clipboard.ClipboardSync
 import app.copyferry.engine.db.AppDb
+import app.copyferry.engine.db.ClipEntity
 import app.copyferry.engine.db.HistoryEntity
 import app.copyferry.engine.db.PcEntity
 import app.copyferry.engine.net.Envelope
@@ -100,9 +102,11 @@ object Engine {
   fun init(context: Context) {
     if (::app.isInitialized) return
     app = context.applicationContext
+    Settings.init(app)
     db = AppDb.create(app)
-    transfers = Transfers(app, scope, { connections[it] }, ::onTransfersChanged) { Notifications.received(app, it) }
-    clipboard = ClipboardSync(app, ::publish)
+    transfers = Transfers(app, scope, { connections[it] }, ::onTransfersChanged, { Notifications.received(app, it) }, { Notifications.asked(app, it) })
+    clipboard = ClipboardSync(app, clipStore, { Settings.clipSync }, ::publish)
+    scope.launch { clipboard.load(db.clips().all().map { ClipItem(it.id, it.text, it.fromPc, it.at, it.pinned) }) }
     scope.launch {
       val before = System.currentTimeMillis() - HISTORY_DAYS * 86_400_000L
       val old = db.history().older(before)
@@ -121,7 +125,27 @@ object Engine {
 
   /** Starts the foreground service if anything is paired. Safe to call often. */
   fun ensureService() {
+    if (!visible && !Settings.background) return
     if (pcs.isNotEmpty() && !attached) ConnectionService.start(app)
+  }
+
+  @Volatile private var visible = true
+
+  /**
+   * The app came to the front or left it. With "Stay connected in background" off, the connection stops
+   * when the app leaves, unless a transfer is still running.
+   */
+  fun appVisible(shown: Boolean) {
+    visible = shown
+    if (shown) ensureService()
+    else if (!Settings.background && attached && !transfers.anyActive()) ConnectionService.stop(app)
+  }
+
+  /** Clips are written to Room off the caller's thread. */
+  private val clipStore = object : ClipStore {
+    override fun save(item: ClipItem) { scope.launch { db.clips().upsert(ClipEntity(item.id, item.text, item.fromPc, item.at, item.pinned)) } }
+    override fun delete(id: String) { scope.launch { db.clips().delete(id) } }
+    override fun prune(before: Long) { scope.launch { db.clips().prune(before) } }
   }
 
   /** Pairs from the QR code text. Returns the PC name, or throws [PairingException]. */

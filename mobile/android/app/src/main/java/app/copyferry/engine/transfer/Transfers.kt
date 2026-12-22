@@ -8,12 +8,14 @@ import android.os.StatFs
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import app.copyferry.engine.Settings
 import app.copyferry.engine.net.Envelope
 import app.copyferry.engine.net.MessageTypes
 import app.copyferry.engine.net.PcConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -31,6 +33,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /** One transfer as the UI shows it (M-05 Recent, M-08). */
@@ -53,6 +56,8 @@ class TransferItem(
     }
   @Volatile private var startedAt = 0L
   @Volatile var error: String? = null
+  /** Accept files: Ask every time. The PC's offer waits for Accept or Reject. */
+  @Volatile var asking = false
   /** Received: what Open shows (the single file). */
   @Volatile var savedUri: Uri? = null
   @Volatile var savedMime: String? = null
@@ -91,13 +96,20 @@ class Transfers(
   private val connection: (String) -> PcConnection?,
   private val changed: () -> Unit,
   private val received: (TransferItem) -> Unit,
+  private val asked: (TransferItem) -> Unit,
 ) {
   companion object {
     const val BUFFER = 256 * 1024
     private const val SPACE_MARGIN = 64L * 1024 * 1024
     private val JSON = "application/json".toMediaType()
     private val BYTES = "application/octet-stream".toMediaType()
+    /** No answer to Ask in this time counts as Reject, like on the PC. */
+    private const val ASK_MS = 60_000L
+    /** The PC may hold our offer up to 60 s while its user decides (PROTOCOL.md, REJECTED). */
+    private const val OFFER_WAIT_S = 75L
   }
+
+  private val pending = ConcurrentHashMap<String, List<JSONObject>>()
 
   private val items = ConcurrentHashMap<String, TransferItem>()
   private val slots = Semaphore(2) // two transfers at once (SPEC section 9)
@@ -131,7 +143,7 @@ class Transfers(
       sources.forEachIndexed { i, s ->
         files.put(JSONObject().put("fileId", "f${i + 1}").put("relativePath", s.name).put("size", s.size).put("mime", s.mime))
       }
-      post(c, "/v1/transfers", JSONObject().put("transferId", item.id).put("files", files))
+      post(c, "/v1/transfers", JSONObject().put("transferId", item.id).put("files", files), waitSeconds = OFFER_WAIT_S)
       item.state = "transferring"; changed()
 
       val hashes = JSONArray()
@@ -160,7 +172,7 @@ class Transfers(
 
   // ---- PC to phone ----
 
-  /** <c>transfer.offer</c>: accept (autoAccept: Always) and download each file in order. */
+  /** <c>transfer.offer</c>: accept at once (Always) or ask first (Ask every time), then download each file in order. */
   fun onOffer(pcId: String, data: JSONObject) {
     val id = data.optString("transferId")
     val arr = data.optJSONArray("files") ?: return
@@ -171,13 +183,40 @@ class Transfers(
     val name = if (files.size == 1) first else files[0].optString("relativePath").substringBefore('/')
     val item = TransferItem(id, pcId, true, name, files.size, total)
     items[id] = item
+    if (Settings.askFiles) {
+      item.asking = true
+      pending[id] = files
+      changed()
+      asked(item)
+      scope.launch { delay(ASK_MS); answer(id, false) }
+      return
+    }
     changed()
-    if (StatFs(Environment.getExternalStorageDirectory().path).availableBytes < total + SPACE_MARGIN) {
+    start(item, files)
+  }
+
+  /** The user's answer to Ask. Reject tells the PC with code REJECTED. */
+  fun answer(id: String, accept: Boolean) {
+    val item = items[id]?.takeIf { it.asking } ?: return
+    item.asking = false
+    val files = pending.remove(id) ?: return
+    if (accept) { changed(); start(item, files); return }
+    item.state = "cancelled"
+    reject(item, "REJECTED")
+    changed()
+  }
+
+  private fun start(item: TransferItem, files: List<JSONObject>) {
+    if (StatFs(Environment.getExternalStorageDirectory().path).availableBytes < item.total + SPACE_MARGIN) {
       item.state = "failed"; item.error = "DISK_FULL"; changed()
-      connection(pcId)?.send(Envelope.create(MessageTypes.TRANSFER_REJECT, JSONObject().put("transferId", id).put("code", "DISK_FULL")))
+      reject(item, "DISK_FULL")
       return
     }
     item.job = scope.launch { slots.withPermit { download(item, files) } }
+  }
+
+  private fun reject(item: TransferItem, code: String) {
+    connection(item.pcId)?.send(Envelope.create(MessageTypes.TRANSFER_REJECT, JSONObject().put("transferId", item.id).put("code", code)))
   }
 
   private suspend fun download(item: TransferItem, files: List<JSONObject>) {
@@ -227,6 +266,7 @@ class Transfers(
   /** The user tapped Cancel (UC-12): stop, clean up, tell the PC. */
   fun cancel(id: String) {
     val item = items[id]?.takeIf { it.active } ?: return
+    if (item.asking) return answer(id, false)
     item.state = "cancelled"
     item.call?.cancel()
     item.job?.cancel()
@@ -247,6 +287,7 @@ class Transfers(
   /** The PC went away: nothing in flight can finish (resume arrives in M6). */
   fun onOffline(pcId: String) {
     items.values.filter { it.pcId == pcId && it.active }.forEach {
+      it.asking = false; pending.remove(it.id)
       it.state = "failed"; it.error = "CONNECTION_LOST"; it.call?.cancel(); it.job?.cancel()
     }
     changed()
@@ -308,9 +349,10 @@ class Transfers(
     return res
   }
 
-  private fun post(c: PcConnection, path: String, body: JSONObject) {
+  private fun post(c: PcConnection, path: String, body: JSONObject, waitSeconds: Long = 0) {
     val req = (c.request(path) ?: throw Lost()).post(body.toString().toRequestBody(JSON)).build()
-    val res = c.http.newCall(req).execute()
+    val client = if (waitSeconds > 0) c.http.newBuilder().readTimeout(waitSeconds, TimeUnit.SECONDS).build() else c.http
+    val res = client.newCall(req).execute()
     res.use {
       if (!it.isSuccessful) throw ApiError(runCatching { JSONObject(it.body?.string().orEmpty()).getString("code") }.getOrDefault("FAILED"))
     }

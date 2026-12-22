@@ -2,7 +2,9 @@
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- The Ferry orange, not AppCompat's default indigo, wherever Android tints the app (REDESIGN section 8). -->
+        <item name="colorPrimary">@color/ic_launcher_background</item>
+        <item name="colorAccent">@color/ic_launcher_background</item>
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
     </style>
 

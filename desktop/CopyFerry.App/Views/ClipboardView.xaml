@@ -1,51 +1,43 @@
+<!-- Clipboard (REDESIGN section 5): send any text, Sync switch, Pinned and Recent. -->
 <UserControl x:Class="CopyFerry.App.Views.ClipboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- D-06 Clipboard. Newest first. -->
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Vis" />
-    </UserControl.Resources>
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="{DynamicResource Nav.Clipboard}" />
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,12,0,4">
-            <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Clip.SendCurrent}" Command="{Binding SendCurrentCommand}" />
-            <Button Content="{Binding PauseLabel}" Command="{Binding TogglePauseCommand}" />
-        </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Margin="0,4,0,8" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Text="{DynamicResource Clip.Empty}" Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}" />
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:CopyFerry.App.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="{DynamicResource PagePadding}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" AutomationProperties.HeadingLevel="Level1" />
+            <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Fill}" Margin="8,0,0,0" MinHeight="48" Content="{DynamicResource Clip.Send}" Command="{Binding SendCommand}" />
+                <TextBox Style="{StaticResource Field}" Tag="{DynamicResource Clip.Field}" Text="{Binding Field, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{DynamicResource Clip.Field}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SendCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
+            <Border Style="{StaticResource Divider}" MinHeight="62" Padding="0,9">
+                <DockPanel>
+                    <CheckBox x:Name="SyncSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Sync}" AutomationProperties.Name="{DynamicResource Clip.Sync}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource Clip.Sync}" />
+                        <TextBlock Style="{StaticResource Secondary}" Text="{DynamicResource Clip.SyncHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
-        <Border VerticalAlignment="Top">
-            <Border.Style>
-                <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsEmpty}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Row}">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                                        <Button Content="{DynamicResource Clip.Copy}" AutomationProperties.HelpText="{Binding Preview}"
-                                                Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                        <Button Content="{DynamicResource Clip.Delete}" AutomationProperties.HelpText="{Binding Preview}"
-                                                Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                    </StackPanel>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Style="{StaticResource MutedText}" Text="{Binding Detail}" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Border>
-    </DockPanel>
+            <StackPanel Visibility="{Binding HasPinned, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource Section}" Text="{DynamicResource Clip.Pinned}" AutomationProperties.HeadingLevel="Level2" />
+                <ItemsControl ItemsSource="{Binding Pinned}" Focusable="False" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding HasRecent, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource Section}" Text="{DynamicResource Clip.Recent}" AutomationProperties.HeadingLevel="Level2" />
+                <ItemsControl ItemsSource="{Binding Recent}" Focusable="False" />
+            </StackPanel>
+            <StackPanel Margin="0,40,0,0" HorizontalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
+                <c:Icon Kind="clip" Size="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource EmptyTitle}" Text="{DynamicResource Clip.EmptyTitle}" />
+                <TextBlock Style="{StaticResource Hint}" HorizontalAlignment="Center" Text="{DynamicResource Clip.EmptyHint}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

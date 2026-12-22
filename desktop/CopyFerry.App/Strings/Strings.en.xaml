@@ -1,106 +1,147 @@
-<!-- All UI text (SPEC section 13). A translation is a copy of this file with the same keys, e.g. Strings.bn.xaml. -->
+<!-- All UI text (SPEC section 13, REDESIGN). A translation is a copy of this file with the same keys, e.g. Strings.bn.xaml. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <sys:String x:Key="App.Name">Copy Ferry File Transfer</sys:String>
-    <sys:String x:Key="App.Tagline">Ferry files and clips across.</sys:String>
 
-    <sys:String x:Key="Nav.Send">Send files</sys:String>
+    <sys:String x:Key="Nav.Send">Send</sys:String>
     <sys:String x:Key="Nav.Clipboard">Clipboard</sys:String>
     <sys:String x:Key="Nav.History">History</sys:String>
     <sys:String x:Key="Nav.Devices">Devices</sys:String>
     <sys:String x:Key="Nav.Settings">Settings</sys:String>
 
-    <sys:String x:Key="Status.NoDevice">No device yet</sys:String>
-    <sys:String x:Key="Status.Waiting">Waiting for phone</sys:String>
+    <sys:String x:Key="Status.NoDevice">No phone yet</sys:String>
+    <sys:String x:Key="Status.PairHint">Pair a phone</sys:String>
     <sys:String x:Key="Status.Connected">Connected</sys:String>
     <sys:String x:Key="Status.Offline">Offline</sys:String>
 
-    <!-- D-01 / D-02 -->
-    <sys:String x:Key="Send.Title">Send to phone</sys:String>
-    <sys:String x:Key="Send.Drop">Drop files or folders here</sys:String>
-    <sys:String x:Key="Send.DropHint">Files go straight to your phone</sys:String>
-    <sys:String x:Key="Send.Button">Send files</sys:String>
-    <sys:String x:Key="Send.Recent">Recent</sys:String>
+    <!-- Send. The headline reads "Send anything." with the last word rotating. -->
+    <sys:String x:Key="Send.Word">Send</sys:String>
+    <sys:String x:Key="Send.Spoken">Send anything</sys:String>
+    <sys:String x:Key="Send.Words">anything|photos|videos|text|links</sys:String>
+    <sys:String x:Key="Send.Choose">Choose files</sys:String>
+    <sys:String x:Key="Send.MoreChoices">More ways to choose</sys:String>
+    <sys:String x:Key="Send.ChooseFolder">Choose folder</sys:String>
+    <sys:String x:Key="Send.Clipboard">Send clipboard</sys:String>
+    <sys:String x:Key="Send.DropHint">or drop files anywhere</sys:String>
+    <sys:String x:Key="Send.Offline">Your phone is offline</sys:String>
+    <sys:String x:Key="Send.NoDevice">Pair a phone to start</sys:String>
     <sys:String x:Key="Send.Release">Release to send</sys:String>
-    <sys:String x:Key="Send.Offline">Your phone is offline. Open Copy Ferry File Transfer on it and join the same Wi-Fi.</sys:String>
-    <sys:String x:Key="Send.AllFiles">All files</sys:String>
-    <sys:String x:Key="Send.Photos">Photos</sys:String>
-    <sys:String x:Key="Send.Videos">Videos</sys:String>
-    <sys:String x:Key="Send.Documents">Documents</sys:String>
-    <sys:String x:Key="Send.Audio">Music and audio</sys:String>
-    <sys:String x:Key="Send.Folder">Folder</sys:String>
-    <sys:String x:Key="Send.Clear">Clear finished</sys:String>
-    <sys:String x:Key="Send.OpenFolder">Open folder</sys:String>
+    <sys:String x:Key="Send.Recent">Recent</sys:String>
+    <sys:String x:Key="Send.EmptyTitle">Nothing sent yet</sys:String>
+    <sys:String x:Key="Send.EmptyHint">Choose a file to start.</sys:String>
 
-    <!-- Transfer rows. {0} percent, {1} done, {2} total, {3} speed, {4} time left -->
-    <sys:String x:Key="Transfer.Files">{0} and more · {1} files</sys:String>
+    <!-- File rows. {0} speed, {1} time left -->
+    <sys:String x:Key="Transfer.Files">{0} ({1} items)</sys:String>
     <sys:String x:Key="Transfer.WaitingPhone">Waiting for phone…</sys:String>
     <sys:String x:Key="Transfer.Starting">Starting…</sys:String>
-    <sys:String x:Key="Transfer.Sending">Sending · {0}% · {1} of {2} · {3} · {4} left</sys:String>
-    <sys:String x:Key="Transfer.Receiving">Receiving · {0}% · {1} of {2} · {3} · {4} left</sys:String>
+    <sys:String x:Key="Transfer.Sending">Sending · {0} · {1} left</sys:String>
+    <sys:String x:Key="Transfer.Receiving">Receiving · {0} · {1} left</sys:String>
     <sys:String x:Key="Transfer.Sent">Sent · {0}</sys:String>
     <sys:String x:Key="Transfer.Received">Received · {0}</sys:String>
+    <sys:String x:Key="Transfer.Retry">tap to retry</sys:String>
     <sys:String x:Key="Transfer.Cancelled">Cancelled</sys:String>
-    <sys:String x:Key="Transfer.Failed">Failed: {0}</sys:String>
+    <sys:String x:Key="Transfer.Failed">Failed</sys:String>
     <sys:String x:Key="Transfer.Seconds">{0} s</sys:String>
     <sys:String x:Key="Transfer.Minutes">{0} min</sys:String>
-    <sys:String x:Key="Transfer.Open">Open</sys:String>
+    <sys:String x:Key="Transfer.Cancel">Cancel transfer</sys:String>
+    <sys:String x:Key="Transfer.More">More options</sys:String>
+    <sys:String x:Key="Transfer.SendAgain">Send again</sys:String>
     <sys:String x:Key="Transfer.ShowInFolder">Show in folder</sys:String>
+    <sys:String x:Key="Transfer.Remove">Remove from history</sys:String>
+    <sys:String x:Key="Transfer.Removed">Removed from history</sys:String>
+    <sys:String x:Key="Transfer.CancelledToast">Transfer cancelled</sys:String>
+    <sys:String x:Key="Transfer.ReceivedToast">{0} received</sys:String>
+    <sys:String x:Key="Transfer.Missing">That file was moved or deleted.</sys:String>
+    <sys:String x:Key="Transfer.MissingAll">The original files were moved or deleted.</sys:String>
+    <sys:String x:Key="Transfer.StillRunning">Still transferring</sys:String>
+    <sys:String x:Key="HiddenName">Hidden name</sys:String>
+    <sys:String x:Key="HiddenFile">File</sys:String>
 
     <!-- Error codes (SPEC section 17, docs/PROTOCOL.md) -->
-    <sys:String x:Key="Error.FAILED">something went wrong. Try again.</sys:String>
-    <sys:String x:Key="Error.DISK_FULL">not enough space. Free up some and retry.</sys:String>
-    <sys:String x:Key="Error.FOLDER_NOT_WRITABLE">can't save here. Check the save folder.</sys:String>
-    <sys:String x:Key="Error.CONNECTION_LOST">the connection dropped. Send again.</sys:String>
-    <sys:String x:Key="Error.HASH_MISMATCH">the file arrived damaged. Send again.</sys:String>
-    <sys:String x:Key="Error.SIZE_MISMATCH">the file arrived incomplete. Send again.</sys:String>
-    <sys:String x:Key="Error.SOURCE_MISSING">the file is no longer available.</sys:String>
-    <sys:String x:Key="Error.SOURCE_CHANGED">the file changed while sending. Send again.</sys:String>
-    <sys:String x:Key="Error.REJECTED">the phone did not accept the files.</sys:String>
+    <sys:String x:Key="Error.FAILED">Something went wrong. Try again.</sys:String>
+    <sys:String x:Key="Error.DISK_FULL">Not enough space. Free up some and retry.</sys:String>
+    <sys:String x:Key="Error.FOLDER_NOT_WRITABLE">Can't save here. Check the save folder.</sys:String>
+    <sys:String x:Key="Error.CONNECTION_LOST">The connection dropped. Send again.</sys:String>
+    <sys:String x:Key="Error.HASH_MISMATCH">The file arrived damaged. Send again.</sys:String>
+    <sys:String x:Key="Error.SIZE_MISMATCH">The file arrived incomplete. Send again.</sys:String>
+    <sys:String x:Key="Error.SOURCE_MISSING">The file is no longer available.</sys:String>
+    <sys:String x:Key="Error.SOURCE_CHANGED">The file changed while sending. Send again.</sys:String>
+    <sys:String x:Key="Error.REJECTED">Your phone did not accept the files.</sys:String>
+    <sys:String x:Key="Error.ServerStart">Copy Ferry File Transfer could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
 
-    <!-- D-06 -->
-    <sys:String x:Key="Clip.SendCurrent">Send current clipboard</sys:String>
-    <sys:String x:Key="Clip.Pause">Pause sync</sys:String>
-    <sys:String x:Key="Clip.Resume">Resume sync</sys:String>
-    <sys:String x:Key="Clip.Copy">Copy</sys:String>
-    <sys:String x:Key="Clip.Delete">Delete</sys:String>
-    <sys:String x:Key="Clip.Empty">Text you copy here or send from your phone shows up here. Copies on this PC go to your phone by themselves.</sys:String>
+    <!-- Clipboard -->
+    <sys:String x:Key="Clip.Field">Type or paste text</sys:String>
+    <sys:String x:Key="Clip.Send">Send</sys:String>
+    <sys:String x:Key="Clip.Sync">Sync clipboard</sys:String>
+    <sys:String x:Key="Clip.SyncHint">Copies on this PC reach your phone</sys:String>
+    <sys:String x:Key="Clip.Pinned">Pinned</sys:String>
+    <sys:String x:Key="Clip.Recent">Recent</sys:String>
+    <sys:String x:Key="Clip.Pin">Pin clip</sys:String>
+    <sys:String x:Key="Clip.Delete">Delete clip</sys:String>
+    <sys:String x:Key="Clip.Deleted">Clip deleted</sys:String>
+    <sys:String x:Key="Clip.EmptyTitle">No clips yet</sys:String>
+    <sys:String x:Key="Clip.EmptyHint">Copied text shows up here.</sys:String>
     <sys:String x:Key="Clip.NotConnected">Not connected. Open Copy Ferry File Transfer on your phone first.</sys:String>
     <sys:String x:Key="Clip.NothingToSend">The clipboard has no text to send.</sys:String>
-    <sys:String x:Key="Clip.Sent">Sent to your phone.</sys:String>
-    <sys:String x:Key="Clip.Copied">Copied.</sys:String>
-    <sys:String x:Key="Clip.FromPhone">From phone · {0}</sys:String>
-    <sys:String x:Key="Clip.FromPc">From this PC · {0}</sys:String>
+    <sys:String x:Key="Clip.Sent">Sent to {0}</sys:String>
+    <sys:String x:Key="Clip.Copied">Copied</sys:String>
+    <sys:String x:Key="Clip.NewToast">New clip: {0}</sys:String>
+    <sys:String x:Key="Clip.Hidden">hidden</sys:String>
+    <sys:String x:Key="Clip.FromPhone">From {0} · {1} · click to copy</sys:String>
+    <sys:String x:Key="Clip.FromPc">From this PC · {0} · click to copy</sys:String>
     <sys:String x:Key="Clip.JustNow">just now</sys:String>
-    <sys:String x:Key="Clip.Minutes">{0} min</sys:String>
-    <sys:String x:Key="Clip.Hours">{0} h</sys:String>
+    <sys:String x:Key="Clip.Minutes">{0} min ago</sys:String>
+    <sys:String x:Key="Clip.Hours">{0} h ago</sys:String>
+    <sys:String x:Key="Clip.Phone">your phone</sys:String>
 
-    <!-- D-07 -->
+    <!-- History -->
     <sys:String x:Key="History.Search">Search by name</sys:String>
+    <sys:String x:Key="History.HideNames">Hide file names</sys:String>
     <sys:String x:Key="History.All">All</sys:String>
     <sys:String x:Key="History.Sent">Sent</sys:String>
     <sys:String x:Key="History.Received">Received</sys:String>
     <sys:String x:Key="History.Failed">Failed</sys:String>
-    <sys:String x:Key="History.Empty">Files you send or receive are listed here for 30 days.</sys:String>
-    <sys:String x:Key="History.NoMatch">Nothing matches.</sys:String>
-    <sys:String x:Key="History.SendAgain">Send again</sys:String>
-    <sys:String x:Key="History.Retry">Retry</sys:String>
-    <sys:String x:Key="History.Remove">Remove</sys:String>
+    <sys:String x:Key="History.EmptyTitle">Nothing here</sys:String>
+    <sys:String x:Key="History.EmptyHint">Try another search or filter.</sys:String>
+    <sys:String x:Key="History.NoneTitle">No transfers yet</sys:String>
+    <sys:String x:Key="History.NoneHint">Files you send or receive are listed here for 30 days.</sys:String>
     <sys:String x:Key="History.Today">Today</sys:String>
     <sys:String x:Key="History.Yesterday">Yesterday</sys:String>
-    <sys:String x:Key="History.Missing">That file was moved or deleted.</sys:String>
-    <sys:String x:Key="History.MissingAll">The original files were moved or deleted.</sys:String>
 
-    <!-- D-08 -->
+    <!-- Settings -->
+    <sys:String x:Key="Settings.Appearance">Appearance</sys:String>
+    <sys:String x:Key="Settings.Theme">Theme</sys:String>
+    <sys:String x:Key="Theme.System">System</sys:String>
+    <sys:String x:Key="Theme.Light">Light</sys:String>
+    <sys:String x:Key="Theme.Dark">Dark</sys:String>
+    <sys:String x:Key="Theme.Warm">Warm</sys:String>
+    <sys:String x:Key="Settings.Files">Files</sys:String>
+    <sys:String x:Key="Settings.SaveTo">Save received files to</sys:String>
+    <sys:String x:Key="Settings.Change">Change</sys:String>
+    <sys:String x:Key="Settings.OpenFolder">Open folder</sys:String>
+    <sys:String x:Key="Settings.Accept">Accept files</sys:String>
+    <sys:String x:Key="Accept.Always">Always</sys:String>
+    <sys:String x:Key="Accept.Ask">Ask every time</sys:String>
     <sys:String x:Key="Settings.General">General</sys:String>
     <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
-    <sys:String x:Key="Settings.StartWithWindowsHint">Opens Copy Ferry File Transfer minimised when you sign in, so your phone can connect.</sys:String>
+    <sys:String x:Key="Settings.StartWithWindowsHint">Opens in the background when you sign in, so your phone can connect.</sys:String>
     <sys:String x:Key="Settings.StartupBlocked">Windows did not allow this change. Your organisation may manage it.</sys:String>
-    <sys:String x:Key="Settings.Files">Files</sys:String>
-    <sys:String x:Key="Settings.SaveTo">Received files are saved to</sys:String>
+    <sys:String x:Key="Settings.Tray">Keep in tray when closed</sys:String>
+    <sys:String x:Key="Settings.TrayHint">Closing the window keeps transfers and clipboard sync running.</sys:String>
+    <sys:String x:Key="Settings.Notifications">Notifications</sys:String>
+    <sys:String x:Key="Settings.NotificationsHint">When files or clips arrive while the window is in the background</sys:String>
     <sys:String x:Key="Settings.Privacy">Privacy</sys:String>
-    <sys:String x:Key="Settings.HistoryKept">Transfer history is kept for 30 days.</sys:String>
+    <sys:String x:Key="Settings.HideNames">Hide names</sys:String>
+    <sys:String x:Key="Settings.HideNamesHint">Blurs file names and clips, here and in notifications</sys:String>
+    <sys:String x:Key="Settings.History">Transfer history</sys:String>
+    <sys:String x:Key="Settings.HistoryKept">Kept for 30 days</sys:String>
+    <sys:String x:Key="Settings.Clear">Clear</sys:String>
+    <sys:String x:Key="Settings.ClearTitle">Clear history?</sys:String>
+    <sys:String x:Key="Settings.ClearBody">Your files stay where they are. Only the list is removed.</sys:String>
+    <sys:String x:Key="Settings.ClearConfirm">Clear history</sys:String>
+    <sys:String x:Key="Settings.ClearKeep">Keep it</sys:String>
+    <sys:String x:Key="Settings.Cleared">History cleared</sys:String>
     <sys:String x:Key="Settings.Updates">Updates</sys:String>
     <sys:String x:Key="Settings.Version">Version {0}</sys:String>
     <sys:String x:Key="Settings.CheckUpdates">Check for updates</sys:String>
@@ -113,17 +154,13 @@
     <sys:String x:Key="Settings.UpdateOffline">Could not reach GitHub. Check your internet connection.</sys:String>
     <sys:String x:Key="Settings.UpdateCorrupt">The download was cut off. Try again.</sys:String>
     <sys:String x:Key="Settings.UpdateCantWrite">Can't replace the app in its folder. Download the new version from GitHub instead.</sys:String>
-    <sys:String x:Key="Settings.UpdateBusy">A transfer is still running. Updating restarts the app and stops it. Update anyway?</sys:String>
-    <sys:String x:Key="Settings.ClearHistory">Clear history</sys:String>
-    <sys:String x:Key="Settings.ClearHistoryConfirm">Remove all transfer history? Your files stay where they are.</sys:String>
-    <sys:String x:Key="Settings.HistoryCleared">History cleared.</sys:String>
-    <sys:String x:Key="Settings.More">More settings arrive in a later version.</sys:String>
-    <sys:String x:Key="Empty.Title">Connect your phone</sys:String>
-    <sys:String x:Key="Empty.Hint">Both must be on the same Wi-Fi.</sys:String>
-    <sys:String x:Key="Empty.Pair">Pair a phone</sys:String>
+    <sys:String x:Key="Settings.UpdateBusyTitle">Stop the transfer?</sys:String>
+    <sys:String x:Key="Settings.UpdateBusy">A transfer is still running. Updating restarts the app and stops it.</sys:String>
 
-    <!-- D-04 / D-05 -->
-    <sys:String x:Key="Pair.Title">Scan with Copy Ferry File Transfer on your phone</sys:String>
+    <!-- Pairing -->
+    <sys:String x:Key="Pair.Title">Pair new device</sys:String>
+    <sys:String x:Key="Pair.Hint">Open Copy Ferry File Transfer on your phone and scan this code.</sys:String>
+    <sys:String x:Key="Pair.QrName">Pairing code</sys:String>
     <sys:String x:Key="Pair.ExpiresIn">Expires in {0}</sys:String>
     <sys:String x:Key="Pair.Expired">This code has expired.</sys:String>
     <sys:String x:Key="Pair.NewCode">New code</sys:String>
@@ -134,17 +171,34 @@
     <sys:String x:Key="Allow.CodeHint">Allow only if your phone shows the same code.</sys:String>
     <sys:String x:Key="Allow.Allow">Allow</sys:String>
     <sys:String x:Key="Allow.Reject">Reject</sys:String>
+    <sys:String x:Key="Paired">{0} paired</sys:String>
 
-    <!-- D-09 -->
-    <sys:String x:Key="Devices.Title">Devices</sys:String>
+    <!-- Accept files: Ask every time -->
+    <sys:String x:Key="Ask.Title">Accept {0} files?</sys:String>
+    <sys:String x:Key="Ask.TitleOne">Accept 1 file?</sys:String>
+    <sys:String x:Key="Ask.Body">{0} wants to send {1}</sys:String>
+    <sys:String x:Key="Ask.Accept">Accept</sys:String>
+    <sys:String x:Key="Ask.Reject">Reject</sys:String>
+    <sys:String x:Key="Ask.Hidden">files</sys:String>
+    <sys:String x:Key="Ask.Toast">{0} wants to send files</sys:String>
+
+    <!-- Devices -->
     <sys:String x:Key="Devices.Pair">Pair new device</sys:String>
     <sys:String x:Key="Devices.Unpair">Unpair</sys:String>
-    <sys:String x:Key="Devices.UnpairConfirm">Unpair {0}? It will be disconnected at once and must pair again to connect.</sys:String>
-    <sys:String x:Key="Devices.PairedOn">paired {0:d}</sys:String>
-    <sys:String x:Key="Devices.Empty">No paired devices.</sys:String>
+    <sys:String x:Key="Devices.UnpairTitle">Unpair {0}?</sys:String>
+    <sys:String x:Key="Devices.UnpairBody">It is disconnected at once and must pair again to connect.</sys:String>
+    <sys:String x:Key="Devices.Unpaired">{0} unpaired</sys:String>
+    <sys:String x:Key="Devices.PairedOn">{0} · paired {1:d}</sys:String>
+    <sys:String x:Key="Devices.Info">Connected over Wi-Fi</sys:String>
+    <sys:String x:Key="Devices.InfoOffline">Offline. Check the Wi-Fi.</sys:String>
+    <sys:String x:Key="Devices.EmptyTitle">No paired devices</sys:String>
+    <sys:String x:Key="Devices.EmptyHint">Pair your phone to send files both ways.</sys:String>
+
+    <!-- Tray -->
+    <sys:String x:Key="Tray.Open">Open</sys:String>
+    <sys:String x:Key="Tray.Quit">Quit</sys:String>
 
     <sys:String x:Key="Common.Cancel">Cancel</sys:String>
     <sys:String x:Key="Common.OK">OK</sys:String>
-    <sys:String x:Key="Common.NotYet">This part of Copy Ferry File Transfer is not built yet.</sys:String>
-    <sys:String x:Key="Error.ServerStart">Copy Ferry File Transfer could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
+    <sys:String x:Key="Common.Undo">Undo</sys:String>
 </ResourceDictionary>

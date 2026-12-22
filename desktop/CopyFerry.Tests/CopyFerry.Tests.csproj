@@ -20,12 +20,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- FontTests use WPF's font loader; UseWPF would change the implicit usings. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
     <ProjectReference Include="..\CopyFerry.Core\CopyFerry.Core.csproj" />
     <ProjectReference Include="..\CopyFerry.Server\CopyFerry.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\shared\fixtures\**\*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\CopyFerry.App\Fonts\*.ttf" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

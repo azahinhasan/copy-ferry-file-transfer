@@ -1,68 +1,99 @@
-// M-12 Settings. Devices, Clipboard and Privacy for now; every other setting arrives in M7.
+// Settings: Appearance, Files, General, Privacy, Updates, then the paired PC.
 import React, {useState} from 'react';
-import {Alert} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {Body, Button, Card, H2, Row, Screen} from '../components/ui';
-import {Engine} from '../engine';
+import {StyleSheet, View} from 'react-native';
+import {ui} from '../components/Overlay';
+import {Button, Chip, Screen, Section, Seg, SetRow, Switch, Title} from '../components/ui';
+import {Engine, useEngine} from '../engine';
+import {clearAll} from '../history';
 import type {UpdateInfo} from '../native/NativeCopyFerryEngine';
-import type {RootStack} from '../navigation';
+import {usePref, useSwitch} from '../prefs';
 import {t} from '../strings';
+import {THEMES, useTheme, type ThemeMode} from '../theme';
+
+const THEME_LABELS = {system: 'themeSystem', light: 'themeLight', dark: 'themeDark', warm: 'themeWarm'} as const;
 
 export function SettingsScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStack>>();
-  const [cleared, setCleared] = useState(false);
+  const {mode, setMode} = useTheme();
+  const s = useEngine();
+  const [accept, setAccept] = usePref('acceptFiles');
+  const [background, setBackground] = useSwitch('background');
+  const [boot, setBoot] = useSwitch('bootConnect');
+  const [notify, setNotify] = useSwitch('notifications');
+  const [hide, setHide] = useSwitch('hideNames');
+
+  const clear = async () => {
+    if (await ui.confirm(t('clearTitle'), t('clearBody'), t('clearConfirm'), t('keepIt'))) {
+      clearAll(s.transfers.filter(x => x.state !== 'waiting' && x.state !== 'transferring').map(x => x.id));
+    }
+  };
+
+  return (
+    <Screen>
+      <Title>{t('settings')}</Title>
+
+      <Section>{t('appearance')}</Section>
+      <SetRow wide title={t('theme')} right={
+        <Seg label={t('theme')} value={mode} onChange={(m: ThemeMode) => setMode(m)} options={THEMES.map(id => ({id, label: t(THEME_LABELS[id])}))} />
+      } />
+
+      <Section>{t('files')}</Section>
+      <SetRow title={t('saveTo')} hint={t('saveFolder')} right={<Button kind="small" title={t('open')} hint={t('saveFolder')} onPress={() => Engine.openDownloads().catch(() => {})} />} />
+      <SetRow wide title={t('acceptFiles')} right={
+        <Seg label={t('acceptFiles')} value={accept} onChange={setAccept} options={[{id: 'always', label: t('acceptAlways')}, {id: 'ask', label: t('acceptAsk')}]} />
+      } />
+
+      <Section>{t('general')}</Section>
+      <SetRow title={t('background')} hint={t('backgroundHint')} right={<Switch label={t('background')} value={background} onChange={setBackground} />} />
+      <SetRow title={t('bootConnect')} hint={t('bootConnectHint')} right={<Switch label={t('bootConnect')} value={boot} onChange={setBoot} />} />
+      <SetRow title={t('notifications')} hint={t('notificationsHint')} right={<Switch label={t('notifications')} value={notify} onChange={setNotify} />} />
+
+      <Section>{t('privacy')}</Section>
+      <SetRow title={t('hideNames')} hint={t('hideNamesHint')} right={<Switch label={t('hideNames')} value={hide} onChange={setHide} />} />
+      <SetRow title={t('historyRow')} hint={t('historyKept')} right={<Button kind="small" title={t('clear')} hint={t('historyRow')} onPress={clear} />} />
+
+      <Updates />
+
+      <Section>{t('devices')}</Section>
+      <View style={styles.chip}><Chip /></View>
+    </Screen>
+  );
+}
+
+/** First tap checks GitHub; once a newer release is found, the next tap downloads it and opens Android's installer. */
+function Updates() {
   const [version] = useState(() => Engine.getVersion());
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
-  const [updateNote, setUpdateNote] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // First tap checks GitHub; once a newer release is found, the next tap downloads it and opens Android's installer.
-  const onUpdate = async () => {
+  const run = async () => {
     setBusy(true);
-    setUpdateNote(update?.newer ? t('downloadingUpdate') : t('checking'));
+    setNote(update?.newer ? t('downloadingUpdate') : t('checking'));
     try {
       if (!update?.newer) {
         const info = await Engine.checkUpdate();
         setUpdate(info);
-        setUpdateNote(!info.latest ? t('noRelease') : info.newer ? t('updateReady', {v: info.latest}) : t('upToDate'));
+        setNote(!info.latest ? t('noRelease') : info.newer ? t('updateReady', {v: info.latest}) : t('upToDate'));
       } else {
         await Engine.installUpdate();
-        setUpdateNote(t('updateInstaller'));
+        setNote(t('updateInstaller'));
       }
     } catch (e) {
       const code = (e as {code?: string}).code;
-      setUpdateNote(code === 'CORRUPT' || code === 'INSTALL_NOT_ALLOWED' ? t(`upd_${code}`) : t('upd_OFFLINE'));
+      setNote(code === 'CORRUPT' || code === 'INSTALL_NOT_ALLOWED' ? t(`upd_${code}`) : t('upd_OFFLINE'));
     } finally {
       setBusy(false);
     }
   };
 
-  // Asks first (SPEC section 14). Files stay in Download/CopyFerry.
-  const clearHistory = () =>
-    Alert.alert(t('clearHistory'), t('clearHistoryConfirm'), [
-      {text: t('cancel'), style: 'cancel'},
-      {text: t('clearHistory'), style: 'destructive', onPress: () => Engine.clearHistory().then(() => setCleared(true))},
-    ]);
-
   return (
-    <Screen>
-      <H2>{t('settings')}</H2>
-      <Card>
-        <Row title={t('devices')} right={<Button title={t('open')} hint={t('devices')} onPress={() => navigation.navigate('Devices')} />} />
-        <Row title={t('clipboard')} last right={<Button title={t('open')} hint={t('clipboard')} onPress={() => navigation.navigate('Clipboard')} />} />
-      </Card>
-      <Body bold>{t('privacy')}</Body>
-      <Card>
-        <Row title={t('clearHistory')} detail={cleared ? t('historyCleared') : t('historyKept')} last
-          right={<Button title={t('clearHistory')} onPress={clearHistory} />} />
-      </Card>
-      <Body bold>{t('updates')}</Body>
-      <Card>
-        <Row title={t('version', {v: version})} detail={updateNote || undefined} last
-          right={<Button title={update?.newer ? t('updateTo', {v: update.latest}) : t('checkUpdates')} disabled={busy} onPress={onUpdate} />} />
-      </Card>
-      <Body muted>{t('laterSettings')}</Body>
-    </Screen>
+    <>
+      <Section>{t('updates')}</Section>
+      <SetRow title={t('version', {v: version})} hint={note || undefined} right={
+        <Button kind="small" title={update?.newer ? t('updateTo', {v: update.latest}) : t('checkUpdates')} disabled={busy} onPress={run} />
+      } />
+    </>
   );
 }
+
+const styles = StyleSheet.create({chip: {marginTop: 8}});

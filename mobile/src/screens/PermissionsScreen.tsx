@@ -1,7 +1,7 @@
-// M-02 Permissions. One at a time, each with its reason; a denied one links to system settings.
+// Permissions. One row each with its reason; a denied one links to system settings.
 import React, {useCallback, useEffect, useState} from 'react';
-import {AppState, Linking} from 'react-native';
-import {Button, Card, H2, Row, Screen} from '../components/ui';
+import {AppState, Linking, StyleSheet, View} from 'react-native';
+import {Button, Screen, SetRow, Title} from '../components/ui';
 import type {RootProps} from '../navigation';
 import {checkPermission, requestPermission, type PermKind, type PermState} from '../permissions';
 import {t} from '../strings';
@@ -22,21 +22,23 @@ export function PermissionsScreen({navigation}: RootProps<'Permissions'>) {
   }, [refresh]);
 
   const action = (kind: PermKind, state: PermState, set: (s: PermState) => void) => {
-    if (state === 'granted' || state === 'notNeeded') return <Button title={t('allowed')} disabled />;
-    if (state === 'blocked') return <Button title={t('openSettings')} onPress={() => Linking.openSettings()} />;
-    return <Button title={t('allow')} onPress={async () => set(await requestPermission(kind))} />;
+    if (state === 'granted' || state === 'notNeeded') return <Button kind="small" title={t('allowed')} disabled />;
+    if (state === 'blocked') return <Button kind="small" title={t('openSettings')} onPress={() => Linking.openSettings()} />;
+    return <Button kind="small" title={t('allow')} onPress={async () => set(await requestPermission(kind))} />;
   };
 
   const localOk = local === 'granted' || local === 'notNeeded';
   return (
     <Screen>
-      <H2>{t('permTitle')}</H2>
-      <Card>
-        <Row title={t('permLocal')} detail={t('permLocalWhy')} right={action('localNetwork', local, setLocal)} />
-        <Row title={t('permNotif')} detail={t('permNotifWhy')} right={action('notifications', notif, setNotif)} last />
-      </Card>
+      <Title back={navigation.goBack}>{t('permTitle')}</Title>
+      <SetRow title={t('permLocal')} hint={t('permLocalWhy')} right={action('localNetwork', local, setLocal)} />
+      <SetRow title={t('permNotif')} hint={t('permNotifWhy')} right={action('notifications', notif, setNotif)} />
       {/* Local network is required; notifications are optional. */}
-      <Button kind="primary" wide title={t('continue')} disabled={!localOk} onPress={() => navigation.navigate('FirstPair')} />
+      <View style={styles.next}>
+        <Button kind="fill" wide title={t('continue')} disabled={!localOk} onPress={() => navigation.navigate('FirstPair')} />
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({next: {marginTop: 24}});

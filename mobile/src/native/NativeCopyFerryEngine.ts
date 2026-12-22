@@ -26,6 +26,8 @@ export type TransferState = {
   /** Error code when failed, else empty. */
   error: string;
   canOpen: boolean;
+  /** Accept files: Ask every time. An offer from the PC waits for answerOffer. */
+  asking: boolean;
 };
 
 export type ClipState = {
@@ -35,6 +37,8 @@ export type ClipState = {
   fromPc: boolean;
   /** Unix ms. */
   at: number;
+  /** Kept past the 1-day limit until deleted. */
+  pinned: boolean;
 };
 
 /** A finished transfer (M-11), newest first. */
@@ -97,6 +101,20 @@ export interface Spec extends TurboModule {
   removeHistory(id: string): Promise<void>;
   clearHistory(): Promise<void>;
   copyClip(id: string): void;
+  pinClip(id: string, pinned: boolean): void;
+  /** Sends typed text like a copy. Resolves SENT, NOT_CONNECTED or NOTHING_TO_SEND. */
+  sendText(text: string): string;
+  /** Accept or Reject an offer that is asking. */
+  answerOffer(id: string, accept: boolean): void;
+  /** Opens Android's Downloads list (received files are in Download/CopyFerry). */
+  openDownloads(): Promise<void>;
+  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync. */
+  getSetting(key: string): string;
+  setSetting(key: string, value: string): void;
+  /** The app came to the front (true) or left it; stops the connection when background is off. */
+  appVisible(visible: boolean): void;
+  /** Light icons on the status and navigation bars for a dark theme, dark icons otherwise. */
+  setBarsDark(dark: boolean): void;
   /** This app's version, e.g. "1.0.0". */
   getVersion(): string;
   /** Asks GitHub for the latest release. Rejects OFFLINE. */

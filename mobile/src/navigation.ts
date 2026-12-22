@@ -8,7 +8,8 @@ export type RootStack = {
   Pair: undefined;
   Main: undefined;
   Devices: undefined;
-  Clipboard: undefined;
 };
+
+export type Tabs = {Home: undefined; Clips: undefined; History: undefined; Settings: undefined};
 
 export type RootProps<T extends keyof RootStack> = NativeStackScreenProps<RootStack, T>;

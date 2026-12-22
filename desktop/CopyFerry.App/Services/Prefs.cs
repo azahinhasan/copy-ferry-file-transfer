@@ -1,0 +1,44 @@
+using CopyFerry.Core.Storage;
+using System.ComponentModel;
+
+namespace CopyFerry.App.Services;
+
+/// <summary>
+/// Settings the whole app reacts to (REDESIGN sections 5 and 6), saved in the settings table.
+/// Static so list rows, notifications and the tray can bind to them without plumbing.
+/// </summary>
+public static class Prefs
+{
+    static SettingsStore? _store;
+
+    public static event EventHandler<PropertyChangedEventArgs>? StaticPropertyChanged;
+
+    public static void Init(SettingsStore store)
+    {
+        _store = store;
+        _hideNames = store.Get("hideNames") == "on";
+        _askBeforeAccepting = store.Get("acceptFiles") == "ask";
+        _keepInTray = store.Get("keepInTray") != "off";
+        _notifications = store.Get("notifications") != "off";
+    }
+
+    static bool _hideNames, _askBeforeAccepting, _keepInTray = true, _notifications = true;
+
+    /// <summary>Blur or replace names in lists and notifications.</summary>
+    public static bool HideNames { get => _hideNames; set => Save(ref _hideNames, value, "hideNames", nameof(HideNames)); }
+
+    /// <summary>Accept files: Ask every time (false = Always).</summary>
+    public static bool AskBeforeAccepting { get => _askBeforeAccepting; set => Save(ref _askBeforeAccepting, value, "acceptFiles", nameof(AskBeforeAccepting), "ask", "always"); }
+
+    public static bool KeepInTray { get => _keepInTray; set => Save(ref _keepInTray, value, "keepInTray", nameof(KeepInTray)); }
+
+    public static bool Notifications { get => _notifications; set => Save(ref _notifications, value, "notifications", nameof(Notifications)); }
+
+    static void Save(ref bool field, bool value, string key, string name, string on = "on", string off = "off")
+    {
+        if (field == value) return;
+        field = value;
+        _store?.Set(key, value ? on : off);
+        StaticPropertyChanged?.Invoke(null, new PropertyChangedEventArgs(name));
+    }
+}

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
 using CopyFerry.Core.Protocol;
 using CopyFerry.Core.Storage;
@@ -12,20 +13,12 @@ using System.Windows.Threading;
 
 namespace CopyFerry.App.ViewModels;
 
-/// <summary>D-04 Pair with QR. The QR holds the JSON from SPEC section 7.</summary>
-public sealed partial class PairViewModel : PageViewModel
+/// <summary>Pair new device (dialog). The QR holds the JSON from SPEC section 7.</summary>
+public sealed partial class PairViewModel(AppServices s) : ObservableObject
 {
-    readonly AppServices _s;
-    readonly Action _close;
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     DateTimeOffset _expiresAt;
-
-    public PairViewModel(AppServices s, Action close) : base("Nav.Devices")
-    {
-        _s = s;
-        _close = close;
-        _timer.Tick += (_, _) => Tick();
-    }
+    bool _wired;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasQr))] public partial BitmapSource? Qr { get; set; }
     public bool HasQr => Qr != null;
@@ -37,16 +30,17 @@ public sealed partial class PairViewModel : PageViewModel
     [RelayCommand]
     public void NewCode()
     {
+        if (!_wired) { _timer.Tick += (_, _) => Tick(); _wired = true; }
         var hosts = LocalAddresses.ForPairing();
         HasNetwork = hosts.Count > 0;
         // What to type for manual pairing; the port only when it is not the default.
-        Address = hosts.FirstOrDefault() is { } h ? (_s.Port == SettingsStore.DefaultPort ? h : $"{h}:{_s.Port}") : null;
-        var ticket = _s.Pairing.OpenWindow();
+        Address = hosts.FirstOrDefault() is { } h ? (s.Port == SettingsStore.DefaultPort ? h : $"{h}:{s.Port}") : null;
+        var ticket = s.Pairing.OpenWindow();
         _expiresAt = ticket.ExpiresAt;
         var json = JsonSerializer.Serialize(new
         {
-            v = Envelope.ProtocolVersion, id = _s.Settings.PcId, name = _s.Settings.DeviceName,
-            hosts, port = _s.Port, fp = _s.CertFingerprint, token = ticket.Token,
+            v = Envelope.ProtocolVersion, id = s.Settings.PcId, name = s.Settings.DeviceName,
+            hosts, port = s.Port, fp = s.CertFingerprint, token = ticket.Token,
         });
         Qr = Render(json);
         IsExpired = false;
@@ -58,15 +52,11 @@ public sealed partial class PairViewModel : PageViewModel
     public void Stop()
     {
         _timer.Stop();
-        _s.Pairing.CloseWindow();
+        s.Pairing.CloseWindow();
     }
 
     [RelayCommand]
-    void Cancel()
-    {
-        Stop();
-        _close();
-    }
+    static void Cancel() => Ui.Close(false);
 
     void Tick()
     {

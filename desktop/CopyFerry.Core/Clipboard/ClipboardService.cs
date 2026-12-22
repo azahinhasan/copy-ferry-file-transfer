@@ -4,19 +4,29 @@ using System.Text;
 
 namespace CopyFerry.Core.Clipboard;
 
-public sealed record ClipboardItem(string Id, string Text, bool FromPhone, DateTimeOffset At);
+/// <summary>A clip. Pinned clips stay past the time limit.</summary>
+public sealed record ClipboardItem(string Id, string Text, bool FromPhone, DateTimeOffset At, bool Pinned = false);
 
 /// <summary>
 /// Clipboard rules (SPEC section 10) without any Windows code, so they can be tested:
-/// size limit, echo prevention, pause, and the D-06 history list.
+/// size limit, echo prevention, pause, and the D-06 history list. With a store, clips survive restarts.
 /// </summary>
-public sealed class ClipboardService(TimeProvider time)
+public sealed class ClipboardService
 {
     public const int MaxBytes = 1024 * 1024;
     public static readonly TimeSpan KeepFor = TimeSpan.FromDays(1); // clipboardHistory default
 
     readonly Lock _lock = new();
     readonly List<ClipboardItem> _items = [];
+    readonly TimeProvider time;
+    readonly ClipboardStore? _store;
+
+    public ClipboardService(TimeProvider time, ClipboardStore? store = null)
+    {
+        this.time = time;
+        _store = store;
+        if (store != null) { _items.AddRange(store.Load()); Prune(); }
+    }
     string? _lastHash; // last text sent or applied; never sent again (stops echo loops)
 
     /// <summary>History changed.</summary>
@@ -71,17 +81,39 @@ public sealed class ClipboardService(TimeProvider time)
     public void Delete(string id)
     {
         lock (_lock) _items.RemoveAll(i => i.Id == id);
+        _store?.Delete(id);
+        Changed?.Invoke();
+    }
+
+    public void Pin(string id, bool pinned)
+    {
+        ClipboardItem? item;
+        lock (_lock)
+        {
+            var i = _items.FindIndex(x => x.Id == id);
+            if (i < 0) return;
+            item = _items[i] = _items[i] with { Pinned = pinned };
+        }
+        _store?.Save(item);
         Changed?.Invoke();
     }
 
     void Remember(string text, bool fromPhone)
     {
-        _items.RemoveAll(i => i.Text == text); // the same text moves to the top instead of repeating
-        _items.Insert(0, new ClipboardItem(Guid.NewGuid().ToString(), text, fromPhone, time.GetLocalNow()));
+        // The same text moves to the top instead of repeating, and stays pinned if it was.
+        var old = _items.FirstOrDefault(i => i.Text == text);
+        if (old != null) { _items.Remove(old); _store?.Delete(old.Id); }
+        var item = new ClipboardItem(Guid.NewGuid().ToString(), text, fromPhone, time.GetLocalNow(), old?.Pinned == true);
+        _items.Insert(0, item);
+        _store?.Save(item);
         Prune();
         Changed?.Invoke();
     }
 
-    // shortcut: history lives in memory (1 day, the default); persist it in clipboard_items with the History setting in M7.
-    void Prune() => _items.RemoveAll(i => time.GetLocalNow() - i.At > KeepFor);
+    // shortcut: 1 day, the clipboardHistory default; the setting itself arrives with M7.
+    void Prune()
+    {
+        var before = time.GetLocalNow() - KeepFor;
+        if (_items.RemoveAll(i => !i.Pinned && i.At < before) > 0) _store?.Prune(before);
+    }
 }

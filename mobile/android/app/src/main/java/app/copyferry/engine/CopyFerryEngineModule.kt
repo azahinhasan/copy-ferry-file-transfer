@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
 import app.copyferry.engine.pairing.PairingException
 import app.copyferry.engine.service.ConnectionService
 import app.copyferry.engine.service.Notifications
@@ -225,6 +226,39 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
 
   override fun deleteClip(id: String) = Engine.clipboard.delete(id)
 
+  override fun pinClip(id: String, pinned: Boolean) = Engine.clipboard.pin(id, pinned)
+
+  override fun sendText(text: String): String = Engine.sendText(text)
+
+  override fun answerOffer(id: String, accept: Boolean) = Engine.transfers.answer(id, accept)
+
+  override fun openDownloads(promise: Promise) {
+    try { reactApplicationContext.startActivity(Notifications.openIntent(null, null)); promise.resolve(null) }
+    catch (e: ActivityNotFoundException) { promise.reject("NO_APP", "No downloads app") }
+  }
+
+  // ---- Settings ----
+
+  override fun getSetting(key: String): String = Settings.get(key)
+
+  override fun setSetting(key: String, value: String) {
+    Settings.set(key, value)
+    if (key == Settings.BACKGROUND && value == "on") Engine.ensureService()
+    Engine.refresh() // notifications and lists pick up hide names
+  }
+
+  override fun appVisible(visible: Boolean) = Engine.appVisible(visible)
+
+  override fun setBarsDark(dark: Boolean) {
+    val activity = reactApplicationContext.currentActivity ?: return
+    activity.runOnUiThread {
+      WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
+      }
+    }
+  }
+
   override fun unpair(pcId: String, promise: Promise) {
     scope.launch { Engine.unpair(pcId); promise.resolve(null) }
   }
@@ -251,6 +285,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
           putDouble("speed", t.speed)
           putString("error", t.error.orEmpty())
           putBoolean("canOpen", t.incoming && t.state == "done")
+          putBoolean("asking", t.asking)
         })
       }
     })
@@ -261,6 +296,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
           putString("text", if (c.text.length > 2000) c.text.take(2000) + "…" else c.text) // Copy uses the full text
           putBoolean("fromPc", c.fromPc)
           putDouble("at", c.at.toDouble())
+          putBoolean("pinned", c.pinned)
         })
       }
     })

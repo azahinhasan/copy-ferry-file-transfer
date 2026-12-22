@@ -1,86 +1,83 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
 using CopyFerry.App.Views;
 using CopyFerry.Core.Pairing;
-using System.Windows;
+using System.Windows.Threading;
 
 namespace CopyFerry.App.ViewModels;
 
+/// <summary>The window: sidebar pages (Send, Clipboard, History, Devices, Settings) and the device chip.</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     readonly AppServices _s;
+    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public MainViewModel(AppServices s)
     {
         _s = s;
-        Send = new SendViewModel(s);
-        Devices = new DevicesViewModel(s, () => StartPairingCommand.Execute(null));
-        Pair = new PairViewModel(s, () => SelectedPage = Devices);
-        Pages = [Send, new ClipboardViewModel(s), new HistoryViewModel(s, Send, () => SelectedPage = Send), Devices, new SettingsViewModel(s)];
+        Actions = new RowActions(s);
+        Send = new SendViewModel(s, Actions, Chip);
+        Clipboard = new ClipboardViewModel(s, Chip);
+        History = new HistoryViewModel(s, Actions);
+        Devices = new DevicesViewModel(s, Chip);
+        Pages = [Send, Clipboard, History, Devices, new SettingsViewModel(s)];
         SelectedPage = Send;
 
+        Actions.Sent += () => SelectedPage = Send; // progress shows on Send
+        _tick.Tick += (_, _) => Actions.Tick();
+        _tick.Start();
         // Store and hub events arrive on server threads.
-        s.Devices.Changed += () => OnUi(Refresh);
-        s.Hub.Changed += () => OnUi(Refresh);
-        s.Pairing.Requested += r => OnUi(() => AskAllow(r));
+        s.Devices.Changed += () => RowActions.OnUi(Refresh);
+        s.Hub.Changed += () => RowActions.OnUi(Refresh);
+        s.Pairing.Requested += r => RowActions.OnUi(() => _ = AskAllow(r));
         Refresh();
     }
 
+    public RowActions Actions { get; }
+    public ChipViewModel Chip { get; } = new();
     public SendViewModel Send { get; }
+    public ClipboardViewModel Clipboard { get; }
+    public HistoryViewModel History { get; }
     public DevicesViewModel Devices { get; }
-    public PairViewModel Pair { get; }
     public IReadOnlyList<PageViewModel> Pages { get; }
 
     [ObservableProperty] public partial PageViewModel SelectedPage { get; set; }
 
-    // Sidebar card: device name and its state.
-    [ObservableProperty] public partial string StatusTitle { get; set; } = "";
-    [ObservableProperty] public partial string? StatusDetail { get; set; }
-    [ObservableProperty] public partial bool StatusOk { get; set; }
-
-    partial void OnSelectedPageChanged(PageViewModel oldValue, PageViewModel newValue)
+    partial void OnSelectedPageChanged(PageViewModel value)
     {
-        if (oldValue == Pair && newValue != Pair) Pair.Stop();
-        Refresh();
+        if (value == History) History.Apply(); // "Today" stays right after midnight
     }
 
     [RelayCommand]
-    void StartPairing()
-    {
-        SelectedPage = Pair;
-        Pair.NewCode();
-    }
+    void ShowDevices() => SelectedPage = Devices;
 
-    void AskAllow(PairingRequest r)
+    async Task AskAllow(PairingRequest r)
     {
-        Pair.Stop();
-        var dialog = new AllowDialog(r.Name, r.Code) { Owner = Application.Current.MainWindow };
+        if (Ui.Host?.Dialog is PairView qr) Ui.Close(qr, false);
+        Devices.StopPairing();
+        Ui.Reveal();
+        var dialog = DialogContent.Allow(r.Name, r.Code);
         // Closes itself if the phone gives up or 60 s pass.
-        PairingService.WhenDecided(r).ContinueWith(_ => OnUi(() => { if (dialog.IsVisible) dialog.Close(); }));
-        var allow = dialog.ShowDialog() == true;
+        _ = PairingService.WhenDecided(r).ContinueWith(_ => RowActions.OnUi(() => Ui.Close(dialog, false)));
+        var allow = await Ui.Show(dialog);
         _s.Pairing.Decide(r.Id, allow);
+        if (allow) Ui.Toast(Text.Format("Paired", r.Name));
         SelectedPage = allow ? Send : Devices;
     }
 
     void Refresh()
     {
-        Devices.Refresh();
         var list = _s.Devices.List();
-        Send.HasDevice = list.Count > 0;
-        Send.CanSend = list.Any(d => _s.Hub.IsConnected(d.Id));
-
-        if (SelectedPage == Pair)
-        {
-            StatusTitle = Text.Get("Status.Waiting");
-            StatusDetail = null;
-            return;
-        }
         var shown = list.FirstOrDefault(d => _s.Hub.IsConnected(d.Id)) ?? list.FirstOrDefault();
-        StatusTitle = shown?.Name ?? Text.Get("Status.NoDevice");
-        StatusOk = shown != null && _s.Hub.IsConnected(shown.Id);
-        StatusDetail = shown == null ? null : Text.Get(StatusOk ? "Status.Connected" : "Status.Offline");
+        Chip.HasDevice = shown != null;
+        Chip.Connected = shown != null && _s.Hub.IsConnected(shown.Id);
+        Chip.Name = shown?.Name ?? Text.Get("Status.NoDevice");
+        Chip.StateText = Text.Get(shown == null ? "Status.PairHint" : Chip.Connected ? "Status.Connected" : "Status.Offline");
+        Send.CanSend = Chip.Connected;
+        Send.RefreshHint();
+        Clipboard.CanSend = Chip.Connected;
+        Devices.Refresh();
     }
-
-    static void OnUi(Action a) => Application.Current?.Dispatcher.BeginInvoke(a);
 }

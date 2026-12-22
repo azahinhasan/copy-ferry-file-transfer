@@ -94,11 +94,12 @@ class ConnectionService : Service() {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_stat_copyferry)
+      .setColor(getColor(R.color.ic_launcher_background))
       .setContentTitle(text)
       .apply {
         if (moving != null) {
           val pct = if (moving.total > 0) (moving.done.get() * 100 / moving.total).toInt() else 0
-          setContentText(getString(if (moving.incoming) R.string.notif_receiving else R.string.notif_sending, moving.name, pct,
+          setContentText(getString(if (moving.incoming) R.string.notif_receiving else R.string.notif_sending, Notifications.shownName(this@ConnectionService, moving), pct,
             if (moving.speed > 0) Formatter.formatShortFileSize(this@ConnectionService, moving.speed.toLong()) + "/s" else "…"))
           setProgress(100, pct, moving.state == "waiting")
         }
@@ -130,6 +131,9 @@ class ConnectionService : Service() {
       catch (e: SecurityException) { Log.w("CopyFerry", "No read access to a shared file"); false } // sender gave no grant
     }
 
+    /** Stay connected in background is off and the app left the screen. */
+    fun stop(context: Context) = context.stopService(Intent(context, ConnectionService::class.java))
+
     fun start(context: Context) {
       try {
         ContextCompat.startForegroundService(context, Intent(context, ConnectionService::class.java))
@@ -146,10 +150,12 @@ class ConnectionService : Service() {
   }
 }
 
-/** Connect after restart (SPEC section 14, startOnBoot; the setting itself arrives in M7). */
+/** Connect after restart (SPEC section 14, startOnBoot): the Settings switch "Connect after restart". */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+    app.copyferry.engine.Settings.init(context)
+    if (!app.copyferry.engine.Settings.bootConnect) return
     Engine.init(context) // starts the service once the paired list loads
   }
 }

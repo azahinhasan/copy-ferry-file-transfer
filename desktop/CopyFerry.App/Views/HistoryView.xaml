@@ -1,109 +1,48 @@
+<!-- History (REDESIGN section 5): search, hide names, filters, rows grouped by day in a virtualized list. -->
 <UserControl x:Class="CopyFerry.App.Views.HistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             IsVisibleChanged="OnShown">
-    <!-- D-07 History. Filter All, Sent, Received, Failed. Search by name. -->
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Vis" />
-        <!-- A status line that takes no space while it has nothing to say. -->
-        <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Style.Triggers>
-                <Trigger Property="Text" Value="">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                </Trigger>
-                <Trigger Property="Text" Value="{x:Null}">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-    </UserControl.Resources>
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="{DynamicResource Nav.History}" />
+             xmlns:c="clr-namespace:CopyFerry.App.Controls"
+             xmlns:s="clr-namespace:CopyFerry.App.Services">
+    <DockPanel Margin="{DynamicResource PagePadding}">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" AutomationProperties.HeadingLevel="Level1" />
+            <DockPanel Margin="0,0,0,8">
+                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Margin="8,0,0,0" IsChecked="{Binding Path=(s:Prefs.HideNames)}"
+                              AutomationProperties.Name="{DynamicResource History.HideNames}" ToolTip="{DynamicResource History.HideNames}">
+                    <c:Icon Kind="eye" />
+                </ToggleButton>
+                <TextBox Style="{StaticResource Field}" Tag="{DynamicResource History.Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{DynamicResource History.Search}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Filters}" Focusable="False" Margin="0,0,0,4">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Style="{StaticResource Filter}" GroupName="HistoryFilter" Content="{Binding Label}" IsChecked="{Binding IsSelected}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
 
-        <Grid DockPanel.Dock="Top" Margin="2,12,2,4" MaxWidth="420" HorizontalAlignment="Left">
-            <TextBox x:Name="SearchBox" Width="420" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                     AutomationProperties.Name="{DynamicResource History.Search}" />
-            <TextBlock Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="{DynamicResource History.Search}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+        <Grid>
+            <!-- Plain items host with virtualization; selection is not used. -->
+            <ItemsControl ItemsSource="{Binding Items}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                          VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+            </ItemsControl>
+            <StackPanel Margin="0,40,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="{Binding IsEmpty, Converter={StaticResource Vis}}">
+                <c:Icon Kind="history" Size="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource EmptyTitle}" Text="{Binding EmptyTitle}" />
+                <TextBlock Style="{StaticResource Hint}" HorizontalAlignment="Center" TextAlignment="Center" Text="{Binding EmptyHint}" />
+            </StackPanel>
         </Grid>
-
-        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Filters}" Focusable="False" Margin="0,4">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <RadioButton Style="{StaticResource Chip}" GroupName="HistoryFilter" Content="{Binding Label}" IsChecked="{Binding IsSelected}" />
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Foreground="{DynamicResource Bad}" Margin="0,4" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,8" Text="{Binding EmptyText}" />
-
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0">
-            <Border VerticalAlignment="Top">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Items.Count}" Value="0">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Row}">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="{DynamicResource Transfer.Open}" AutomationProperties.HelpText="{Binding Name}"
-                                                Visibility="{Binding CanOpen, Converter={StaticResource Vis}}"
-                                                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                        <Button Content="{DynamicResource Transfer.ShowInFolder}" AutomationProperties.HelpText="{Binding Name}"
-                                                Visibility="{Binding CanOpen, Converter={StaticResource Vis}}"
-                                                Command="{Binding DataContext.ShowInFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                        <Button Content="{DynamicResource History.SendAgain}" AutomationProperties.HelpText="{Binding Name}"
-                                                Visibility="{Binding CanSendAgain, Converter={StaticResource Vis}}"
-                                                Command="{Binding DataContext.SendAgainCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                        <Button Content="{DynamicResource History.Retry}" AutomationProperties.HelpText="{Binding Name}"
-                                                Visibility="{Binding CanRetry, Converter={StaticResource Vis}}"
-                                                Command="{Binding DataContext.SendAgainCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                        <Button Content="{DynamicResource History.Remove}" AutomationProperties.HelpText="{Binding Name}"
-                                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                    </StackPanel>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsFailed}" Value="True">
-                                                            <Setter Property="Foreground" Value="{DynamicResource Bad}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Border>
-        </ScrollViewer>
     </DockPanel>
 </UserControl>

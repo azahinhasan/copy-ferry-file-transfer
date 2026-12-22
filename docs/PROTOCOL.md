@@ -96,6 +96,8 @@ Every file is checked end to end with SHA-256; a file is only kept once the hash
 1. `POST /v1/transfers` `{"transferId":"<uuid>","files":[{"fileId":"f1","relativePath":"Camera/IMG_1.jpg","size":123,"mime":"image/jpeg"}]}`
    - `200 {"state":"accepted"}`. `507 DISK_FULL` when the save folder lacks the total size plus 64 MB,
      `507 FOLDER_NOT_WRITABLE` when it cannot be written, `400 BAD_OFFER` for an empty, malformed or repeated offer.
+   - With *Accept files: Ask every time* on the PC, the response waits until the user answers (at most 60 s).
+     `403 REJECTED` when they reject or do not answer. The phone allows 75 s for this response.
 2. `PUT /v1/transfers/{id}/files/{fileId}` with the raw bytes as the body (`Content-Length` = `size`).
    `204` when stored. The PC writes to `<name>.<id8>.part` and hashes as it reads. A body longer or shorter than `size` fails
    the transfer with `SIZE_MISMATCH`; on any failure mid-stream the PC aborts the connection.
@@ -109,7 +111,9 @@ the save folder (`Downloads\CopyFerry`). A name that already exists gets ` (1)`,
 ### PC to phone
 
 1. The PC sends `transfer.offer` over the WebSocket: `{"transferId":"<uuid>","files":[...same shape as above...]}`.
-2. The phone checks its free space. When short it sends `transfer.reject {"transferId","code":"DISK_FULL"}`.
+2. With *Accept files: Ask every time* on the phone, it asks first. On Reject, or no answer in 60 s, it sends
+   `transfer.reject {"transferId","code":"REJECTED"}`.
+   The phone checks its free space. When short it sends `transfer.reject {"transferId","code":"DISK_FULL"}`.
 3. Otherwise, for each file, `GET /v1/transfers/{id}/files/{fileId}`. This streams the file with `Content-Length`.
    The PC hashes what it sends. The phone saves to `Download/CopyFerry/<relativePath>` through MediaStore (pending until done).
 4. The phone posts `POST /v1/transfers/{id}/complete` with its hashes. The PC answers `200` when they match the hashes it sent,
@@ -125,7 +129,7 @@ Either side may send over the WebSocket:
 |---|---|---|
 | `transfer.cancel` | `{"transferId"}` | The user cancelled. Stop and delete partial files. |
 | `transfer.failed` | `{"transferId","code"}` | This side hit an error (`code` from the table below). |
-| `transfer.reject` | `{"transferId","code"}` | The phone refused an offer (e.g. `DISK_FULL`). |
+| `transfer.reject` | `{"transferId","code"}` | The phone refused an offer (`DISK_FULL` or `REJECTED`). |
 
 When the WebSocket drops, both sides fail active transfers with `CONNECTION_LOST`.
 
@@ -137,6 +141,7 @@ When the WebSocket drops, both sides fail active transfers with `CONNECTION_LOST
 | `HASH_MISMATCH`, `SIZE_MISMATCH` | The received bytes differ from what was sent |
 | `SOURCE_MISSING`, `SOURCE_CHANGED` | The sender's file vanished or changed while sending |
 | `BAD_OFFER`, `NOT_FOUND` | Malformed offer; unknown transfer or file |
+| `REJECTED` | The receiver's user rejected the files, or did not answer in 60 s |
 | `CANCELLED` | Cancelled by a user |
 
 ## Clipboard

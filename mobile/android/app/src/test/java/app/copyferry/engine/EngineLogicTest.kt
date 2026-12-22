@@ -98,7 +98,7 @@ class EngineLogicTest {
   @Test fun update_reads_the_tag_redirect_and_compares_versions_numerically() {
     val r = Updates.fromTagUrl("https://github.com/o/r/releases/tag/v1.10.0")!!
     assertEquals("1.10.0", r.version)
-    assertEquals("https://github.com/azahinhasan/copy-ferry-file-transfer/releases/download/v1.10.0/CopyFerry.apk", r.apkUrl)
+    assertEquals("https://github.com/azahinhasan/copy-ferry-file-transfer/releases/download/v1.10.0/CopyFerry-1.10.0.apk", r.apkUrl)
     assertNull(Updates.fromTagUrl("https://github.com/o/r/releases"))
     assertTrue(Updates.isNewer("1.10.0", "1.9.2"))
     assertFalse(Updates.isNewer("1.0.0", "1.0"))

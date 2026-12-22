@@ -12,6 +12,12 @@
     <string name="notif_received_one">Received %1$s</string>
     <string name="notif_received_many">Received %1$d files</string>
     <string name="notif_received_where">Saved in Download/CopyFerry. Tap to open.</string>
+    <string name="notif_hidden_name">a file</string>
+    <plurals name="notif_ask">
+        <item quantity="one">Your PC wants to send 1 file</item>
+        <item quantity="other">Your PC wants to send %1$d files</item>
+    </plurals>
+    <string name="notif_ask_hint">Tap to accept or reject.</string>
     <string name="send_to_pc">Send to PC</string>
     <string name="toast_sent_files">Sending %1$d file(s) to your PC</string>
     <string name="toast_sent_text">Sent to your PC</string>
