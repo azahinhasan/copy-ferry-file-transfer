@@ -1,9 +1,9 @@
 <resources>
-    <string name="app_name">Copy Ferry File Transfer</string>
+    <string name="app_name">Copy Ferry Local File Transfer</string>
     <string name="notif_channel">Connection</string>
-    <string name="notif_connected">Copy Ferry File Transfer · Connected to %1$s</string>
-    <string name="notif_connecting">Copy Ferry File Transfer · Connecting…</string>
-    <string name="notif_offline">Copy Ferry File Transfer · Offline</string>
+    <string name="notif_connected">Copy Ferry Local File Transfer · Connected to %1$s</string>
+    <string name="notif_connecting">Copy Ferry Local File Transfer · Connecting…</string>
+    <string name="notif_offline">Copy Ferry Local File Transfer · Offline</string>
     <string name="notif_disconnect">Disconnect</string>
     <string name="notif_send_clipboard">Send clipboard</string>
     <string name="notif_sending">Sending %1$s · %2$d%% · %3$s</string>

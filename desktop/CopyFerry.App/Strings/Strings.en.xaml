@@ -2,7 +2,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
-    <sys:String x:Key="App.Name">Copy Ferry File Transfer</sys:String>
+    <sys:String x:Key="App.Name">Copy Ferry Local File Transfer</sys:String>
 
     <sys:String x:Key="Nav.Send">Send</sys:String>
     <sys:String x:Key="Nav.Clipboard">Clipboard</sys:String>
@@ -68,7 +68,7 @@
     <sys:String x:Key="Error.SOURCE_MISSING">The file is no longer available.</sys:String>
     <sys:String x:Key="Error.SOURCE_CHANGED">The file changed while sending. Send again.</sys:String>
     <sys:String x:Key="Error.REJECTED">Your phone did not accept the files.</sys:String>
-    <sys:String x:Key="Error.ServerStart">Copy Ferry File Transfer could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
+    <sys:String x:Key="Error.ServerStart">Copy Ferry Local File Transfer could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
 
     <!-- Clipboard -->
     <sys:String x:Key="Clip.Field">Type or paste text</sys:String>
@@ -82,7 +82,7 @@
     <sys:String x:Key="Clip.Deleted">Clip deleted</sys:String>
     <sys:String x:Key="Clip.EmptyTitle">No clips yet</sys:String>
     <sys:String x:Key="Clip.EmptyHint">Copied text shows up here.</sys:String>
-    <sys:String x:Key="Clip.NotConnected">Not connected. Open Copy Ferry File Transfer on your phone first.</sys:String>
+    <sys:String x:Key="Clip.NotConnected">Not connected. Open Copy Ferry Local File Transfer on your phone first.</sys:String>
     <sys:String x:Key="Clip.NothingToSend">The clipboard has no text to send.</sys:String>
     <sys:String x:Key="Clip.Sent">Sent to {0}</sys:String>
     <sys:String x:Key="Clip.Copied">Copied</sys:String>
@@ -159,7 +159,7 @@
 
     <!-- Pairing -->
     <sys:String x:Key="Pair.Title">Pair new device</sys:String>
-    <sys:String x:Key="Pair.Hint">Open Copy Ferry File Transfer on your phone and scan this code.</sys:String>
+    <sys:String x:Key="Pair.Hint">Open Copy Ferry Local File Transfer on your phone and scan this code.</sys:String>
     <sys:String x:Key="Pair.QrName">Pairing code</sys:String>
     <sys:String x:Key="Pair.ExpiresIn">Expires in {0}</sys:String>
     <sys:String x:Key="Pair.Expired">This code has expired.</sys:String>

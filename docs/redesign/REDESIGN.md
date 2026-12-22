@@ -1,7 +1,7 @@
 # CopyFerry redesign: Mono Minimal
 
 > **Project decisions that override this file** (chosen by the owner):
-> - The name shown in the apps and window title is **Copy Ferry File Transfer**, not CopyFerry.
+> - The name shown in the apps and window title is **Copy Ferry Local File Transfer**, not CopyFerry.
 > - Phone file rows show speed too: `Sending · 35 MB/s · 3 s left`.
 > - *Accept files* (Always / Ask every time) is built on both apps: with Ask, the receiving device shows Accept / Reject.
 > - Settings keeps the existing *Updates* section (in-app update from GitHub releases).

@@ -1,10 +1,10 @@
 // All UI text (docs/redesign/REDESIGN.md, then SPEC section 13). A translation is a copy of `en` with the same keys.
 const en = {
-  appName: 'Copy Ferry File Transfer',
+  appName: 'Copy Ferry Local File Transfer',
   tagline: 'Ferry files and clips across.',
 
   welcomeTitle: 'Send files to your PC',
-  welcomeHint: 'Install Copy Ferry File Transfer on your PC and join the same Wi-Fi.',
+  welcomeHint: 'Install Copy Ferry Local File Transfer on your PC and join the same Wi-Fi.',
   getStarted: 'Get started',
 
   permTitle: 'Allow access',
@@ -182,15 +182,15 @@ const en = {
   upd_INSTALL_NOT_ALLOWED: 'Allow this app to install apps, then tap Update again.',
 
   // Errors (SPEC section 17). Keys match engine error codes.
-  err_PC_NOT_FOUND: "Can't find your PC. Check both are on the same Wi-Fi. Windows may also be blocking Copy Ferry File Transfer.",
-  err_LOCAL_NETWORK_DENIED: 'Copy Ferry File Transfer needs local network access.',
+  err_PC_NOT_FOUND: "Can't find your PC. Check both are on the same Wi-Fi. Windows may also be blocking Copy Ferry Local File Transfer.",
+  err_LOCAL_NETWORK_DENIED: 'Copy Ferry Local File Transfer needs local network access.',
   err_CERT_CHANGED: "This PC's identity changed. Pair again.",
-  err_UPDATE_REQUIRED: 'Update Copy Ferry File Transfer. This phone and the PC use different versions.',
+  err_UPDATE_REQUIRED: 'Update Copy Ferry Local File Transfer. This phone and the PC use different versions.',
   err_UNPAIRED_BY_PC: 'The PC removed this phone. Pair again to connect.',
   err_PAIR_AGAIN: 'Pair this phone with your PC again.',
   err_TOKEN_INVALID: 'This code has expired or was already used. Show a new code on the PC.',
   err_PAIRING_REJECTED: 'The PC did not allow this phone.',
-  err_NOT_A_COPYFERRY_CODE: 'That is not a Copy Ferry File Transfer code.',
+  err_NOT_A_COPYFERRY_CODE: 'That is not a Copy Ferry Local File Transfer code.',
   err_SCANNER_UNAVAILABLE: 'The QR scanner needs Google Play services. Type the PC address instead.',
   err_BAD_ADDRESS: 'Type the address shown on the PC, like 192.168.0.10.',
   err_PAIRING_CLOSED: 'On the PC, open Pair a phone first, then tap Connect again.',

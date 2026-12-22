@@ -2,13 +2,14 @@
 ; administrator step for the private-network firewall rule (SPEC section 6). Build with `npm run build:desktop`.
 ; Never change AppId: Windows uses it to find the installed copy for updates and uninstall.
 
-#define AppName "Copy Ferry File Transfer"
+#define AppName "Copy Ferry Local File Transfer"
 #define AppExe "CopyFerry.exe"
 #define Source "obj\publish\" + AppExe
 ; build.mjs passes AppVersion (/DAppVersion=1.0.0) from <Version> in CopyFerry.App.csproj.
 #ifndef AppVersion
   #error Build with npm run build:desktop, which passes the version.
 #endif
+; The firewall rule keeps its first name: uninstall finds it by this name.
 #define RuleName "Copy Ferry File Transfer"
 
 [Setup]
@@ -44,6 +45,11 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm
 
 [Files]
 Source: "{#Source}"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; Shortcuts from 1.0.0, when the app was called Copy Ferry File Transfer.
+Type: files; Name: "{autoprograms}\Copy Ferry File Transfer.lnk"
+Type: files; Name: "{autodesktop}\Copy Ferry File Transfer.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
