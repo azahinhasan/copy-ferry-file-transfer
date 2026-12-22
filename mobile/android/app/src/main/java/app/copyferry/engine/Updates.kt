@@ -56,11 +56,15 @@ object Updates {
     }
   }
 
-  /** Downloads to the app's cache. Throws IOException("CORRUPT"), and deletes the file, when it is cut off. Blocking. */
+  /**
+   * Downloads to the app's cache. Throws IOException("MISSING") when the release has no file of that name, and
+   * IOException("CORRUPT"), deleting the file, when it is cut off. Blocking.
+   */
   fun download(context: Context, r: Release): File {
     val file = File(context.cacheDir, "updates/${r.apkName}").apply { parentFile?.mkdirs() }
     try {
       http.newCall(Request.Builder().url(r.apkUrl).header("User-Agent", "CopyFerry-Updater").build()).execute().use { res ->
+        if (res.code == 404) throw IOException("MISSING")
         if (!res.isSuccessful) throw IOException("HTTP ${res.code}")
         val body = res.body!!
         val total = body.contentLength()

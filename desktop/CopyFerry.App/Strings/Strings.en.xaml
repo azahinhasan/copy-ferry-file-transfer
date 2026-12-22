@@ -152,6 +152,7 @@
     <sys:String x:Key="Settings.UpdateReady">Version {0} is available. The app restarts to finish.</sys:String>
     <sys:String x:Key="Settings.Downloading">Downloading… {0}%</sys:String>
     <sys:String x:Key="Settings.UpdateOffline">Could not reach GitHub. Check your internet connection.</sys:String>
+    <sys:String x:Key="Settings.UpdateMissing">This update has to be installed by hand once. The release page is open: download the setup there.</sys:String>
     <sys:String x:Key="Settings.UpdateCorrupt">The download was cut off. Try again.</sys:String>
     <sys:String x:Key="Settings.UpdateCantWrite">Can't replace the app in its folder. Download the new version from GitHub instead.</sys:String>
     <sys:String x:Key="Settings.UpdateBusyTitle">Stop the transfer?</sys:String>

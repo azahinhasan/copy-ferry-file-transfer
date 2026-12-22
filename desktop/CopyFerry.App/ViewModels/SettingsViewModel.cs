@@ -129,6 +129,12 @@ public sealed partial class SettingsViewModel : PageViewModel
             WindowsShell.RunSetup(file);
             Application.Current.Shutdown();
         }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // The release lacks the file this version asks for (it was renamed): fetch it from the page instead.
+            WindowsShell.Open(Updater.ReleasesPage);
+            UpdateStatus = Text.Get("Settings.UpdateMissing");
+        }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { UpdateStatus = Text.Get("Settings.UpdateOffline"); }
         catch (InvalidDataException) { UpdateStatus = Text.Get("Settings.UpdateCorrupt"); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { UpdateStatus = Text.Get("Settings.UpdateCantWrite"); }

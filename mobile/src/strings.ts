@@ -179,6 +179,7 @@ const en = {
   updateInstaller: 'Follow Android\'s installer to finish.',
   upd_OFFLINE: 'Could not reach GitHub. Check your internet connection.',
   upd_CORRUPT: 'The download was cut off. Try again.',
+  upd_MISSING: 'This update has to be installed by hand once. The release page is open: download the APK there.',
   upd_INSTALL_NOT_ALLOWED: 'Allow this app to install apps, then tap Update again.',
 
   // Errors (SPEC section 17). Keys match engine error codes.

@@ -211,7 +211,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
         val apk = withContext(Dispatchers.IO) { Updates.download(ctx, r) }
         Updates.install(ctx, apk)
         promise.resolve(null)
-      } catch (e: IOException) { promise.reject(if (e.message == "CORRUPT") "CORRUPT" else "OFFLINE", e.message) }
+      } catch (e: IOException) { promise.reject(if (e.message == "CORRUPT" || e.message == "MISSING") e.message else "OFFLINE", e.message) }
     }
   }
 

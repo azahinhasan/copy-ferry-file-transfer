@@ -119,7 +119,7 @@ export interface Spec extends TurboModule {
   getVersion(): string;
   /** Asks GitHub for the latest release. Rejects OFFLINE. */
   checkUpdate(): Promise<UpdateInfo>;
-  /** Downloads the release APK and opens Android's installer. Rejects INSTALL_NOT_ALLOWED (after opening that setting), OFFLINE or CORRUPT. */
+  /** Downloads the release APK and opens Android's installer. Rejects INSTALL_NOT_ALLOWED (after opening that setting), OFFLINE, CORRUPT or MISSING (no APK of that name in the release). */
   installUpdate(): Promise<void>;
   deleteClip(id: string): void;
   /** Retry now; also re-checks permissions. */

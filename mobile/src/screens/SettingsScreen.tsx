@@ -1,6 +1,6 @@
 // Settings: Appearance, Files, General, Privacy, Updates, then the paired PC.
 import React, {useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {Linking, StyleSheet, View} from 'react-native';
 import {ui} from '../components/Overlay';
 import {Button, Chip, Screen, Section, Seg, SetRow, Switch, Title} from '../components/ui';
 import {Engine, useEngine} from '../engine';
@@ -59,6 +59,8 @@ export function SettingsScreen() {
   );
 }
 
+const RELEASES_PAGE = 'https://github.com/azahinhasan/copy-ferry-file-transfer/releases/latest';
+
 /** First tap checks GitHub; once a newer release is found, the next tap downloads it and opens Android's installer. */
 function Updates() {
   const [version] = useState(() => Engine.getVersion());
@@ -80,7 +82,9 @@ function Updates() {
       }
     } catch (e) {
       const code = (e as {code?: string}).code;
-      setNote(code === 'CORRUPT' || code === 'INSTALL_NOT_ALLOWED' ? t(`upd_${code}`) : t('upd_OFFLINE'));
+      // The release lacks the file this version asks for (it was renamed): fetch it from the page instead.
+      if (code === 'MISSING') Linking.openURL(RELEASES_PAGE);
+      setNote(code === 'CORRUPT' || code === 'INSTALL_NOT_ALLOWED' || code === 'MISSING' ? t(`upd_${code}`) : t('upd_OFFLINE'));
     } finally {
       setBusy(false);
     }
