@@ -37,7 +37,8 @@ export function transferStatus(tr: TransferState): string {
         left: timeLeft(tr),
       });
     case 'done':
-      return t(tr.incoming ? 'trReceived' : 'trSent', {total: size(tr.total)});
+      // speed is the average once done; a file too small to time gets none.
+      return t(tr.incoming ? 'trReceived' : 'trSent', {total: size(tr.total)}) + (tr.speed > 0 ? ` · ${size(tr.speed)}/s` : '');
     case 'cancelled':
       return t('trCancelled');
     default:

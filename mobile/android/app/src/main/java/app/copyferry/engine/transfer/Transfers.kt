@@ -44,6 +44,14 @@ class TransferItem(
 ) {
   val done = AtomicLong()
   @Volatile var state = "waiting" // waiting | transferring | done | failed | cancelled
+    set(v) {
+      val now = System.currentTimeMillis()
+      if (v == "transferring" && startedAt == 0L) startedAt = now
+      // Once done, speed is the average for the whole transfer, so finished rows can show it.
+      if (v == "done" && startedAt > 0) speed = total * 1000.0 / maxOf(1L, now - startedAt)
+      field = v
+    }
+  @Volatile private var startedAt = 0L
   @Volatile var error: String? = null
   /** Received: what Open shows (the single file). */
   @Volatile var savedUri: Uri? = null
@@ -59,7 +67,7 @@ class TransferItem(
   private var lastBytes = 0L
   private var lastAt = createdAt
   fun sampleSpeed(now: Long) {
-    if (now - lastAt < 500) return
+    if (state != "transferring" || now - lastAt < 500) return
     val instant = (done.get() - lastBytes) * 1000.0 / (now - lastAt)
     speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3
     lastBytes = done.get(); lastAt = now

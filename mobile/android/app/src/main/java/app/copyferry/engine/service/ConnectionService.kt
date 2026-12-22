@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.text.format.Formatter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -97,7 +98,8 @@ class ConnectionService : Service() {
       .apply {
         if (moving != null) {
           val pct = if (moving.total > 0) (moving.done.get() * 100 / moving.total).toInt() else 0
-          setContentText(getString(if (moving.incoming) R.string.notif_receiving else R.string.notif_sending, moving.name, pct))
+          setContentText(getString(if (moving.incoming) R.string.notif_receiving else R.string.notif_sending, moving.name, pct,
+            if (moving.speed > 0) Formatter.formatShortFileSize(this@ConnectionService, moving.speed.toLong()) + "/s" else "…"))
           setProgress(100, pct, moving.state == "waiting")
         }
         if (connected != null) addAction(0, getString(R.string.notif_send_clipboard), sendClip)

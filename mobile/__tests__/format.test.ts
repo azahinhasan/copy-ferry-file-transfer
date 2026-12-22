@@ -20,6 +20,7 @@ test('progress line matches M-08', () => {
 });
 
 test('failures explain themselves; ages count up', () => {
+  expect(transferStatus(tr({state: 'done', total: 2048, speed: 1024}))).toBe('Sent · 2 KB · 1 KB/s');
   expect(transferStatus(tr({state: 'failed', error: 'DISK_FULL'}))).toContain('Not enough space');
   expect(transferStatus(tr({state: 'failed', error: 'SOMETHING_NEW'}))).toContain('Something went wrong'); // not a pairing message
   expect(ago(Date.now() - 5 * 60000)).toBe('5 min ago');

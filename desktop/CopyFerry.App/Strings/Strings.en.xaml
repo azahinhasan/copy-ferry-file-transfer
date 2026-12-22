@@ -2,7 +2,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
-    <sys:String x:Key="App.Name">CopyFerry</sys:String>
+    <sys:String x:Key="App.Name">Copy Ferry File Transfer</sys:String>
     <sys:String x:Key="App.Tagline">Ferry files and clips across.</sys:String>
 
     <sys:String x:Key="Nav.Send">Send files</sys:String>
@@ -23,7 +23,7 @@
     <sys:String x:Key="Send.Button">Send files</sys:String>
     <sys:String x:Key="Send.Recent">Recent</sys:String>
     <sys:String x:Key="Send.Release">Release to send</sys:String>
-    <sys:String x:Key="Send.Offline">Your phone is offline. Open CopyFerry on it and join the same Wi-Fi.</sys:String>
+    <sys:String x:Key="Send.Offline">Your phone is offline. Open Copy Ferry File Transfer on it and join the same Wi-Fi.</sys:String>
     <sys:String x:Key="Send.AllFiles">All files</sys:String>
     <sys:String x:Key="Send.Photos">Photos</sys:String>
     <sys:String x:Key="Send.Videos">Videos</sys:String>
@@ -66,7 +66,7 @@
     <sys:String x:Key="Clip.Copy">Copy</sys:String>
     <sys:String x:Key="Clip.Delete">Delete</sys:String>
     <sys:String x:Key="Clip.Empty">Text you copy here or send from your phone shows up here. Copies on this PC go to your phone by themselves.</sys:String>
-    <sys:String x:Key="Clip.NotConnected">Not connected. Open CopyFerry on your phone first.</sys:String>
+    <sys:String x:Key="Clip.NotConnected">Not connected. Open Copy Ferry File Transfer on your phone first.</sys:String>
     <sys:String x:Key="Clip.NothingToSend">The clipboard has no text to send.</sys:String>
     <sys:String x:Key="Clip.Sent">Sent to your phone.</sys:String>
     <sys:String x:Key="Clip.Copied">Copied.</sys:String>
@@ -95,7 +95,7 @@
     <!-- D-08 -->
     <sys:String x:Key="Settings.General">General</sys:String>
     <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
-    <sys:String x:Key="Settings.StartWithWindowsHint">Opens CopyFerry minimised when you sign in, so your phone can connect.</sys:String>
+    <sys:String x:Key="Settings.StartWithWindowsHint">Opens Copy Ferry File Transfer minimised when you sign in, so your phone can connect.</sys:String>
     <sys:String x:Key="Settings.StartupBlocked">Windows did not allow this change. Your organisation may manage it.</sys:String>
     <sys:String x:Key="Settings.Files">Files</sys:String>
     <sys:String x:Key="Settings.SaveTo">Received files are saved to</sys:String>
@@ -110,7 +110,7 @@
     <sys:String x:Key="Empty.Pair">Pair a phone</sys:String>
 
     <!-- D-04 / D-05 -->
-    <sys:String x:Key="Pair.Title">Scan with CopyFerry on your phone</sys:String>
+    <sys:String x:Key="Pair.Title">Scan with Copy Ferry File Transfer on your phone</sys:String>
     <sys:String x:Key="Pair.ExpiresIn">Expires in {0}</sys:String>
     <sys:String x:Key="Pair.Expired">This code has expired.</sys:String>
     <sys:String x:Key="Pair.NewCode">New code</sys:String>
@@ -131,6 +131,6 @@
     <sys:String x:Key="Devices.Empty">No paired devices.</sys:String>
 
     <sys:String x:Key="Common.Cancel">Cancel</sys:String>
-    <sys:String x:Key="Common.NotYet">This part of CopyFerry is not built yet.</sys:String>
-    <sys:String x:Key="Error.ServerStart">CopyFerry could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
+    <sys:String x:Key="Common.NotYet">This part of Copy Ferry File Transfer is not built yet.</sys:String>
+    <sys:String x:Key="Error.ServerStart">Copy Ferry File Transfer could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
 </ResourceDictionary>

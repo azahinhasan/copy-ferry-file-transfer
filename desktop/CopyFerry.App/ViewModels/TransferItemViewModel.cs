@@ -13,6 +13,8 @@ public sealed partial class TransferItemViewModel(Transfer t) : ObservableObject
     long _lastBytes;
     double _lastSeconds;
     double _speed; // bytes per second, smoothed
+    double? _startedAt; // seconds on _clock when bytes started moving
+    string? _average; // " · 11 MB/s" once done
 
     public Transfer Transfer { get; } = t;
     public bool Incoming => Transfer.Direction == TransferDirection.Incoming;
@@ -42,6 +44,10 @@ public sealed partial class TransferItemViewModel(Transfer t) : ObservableObject
         Percent = t.TotalBytes == 0 ? (t.State == TransferState.Done ? 100 : 0) : 100.0 * t.DoneBytes / t.TotalBytes;
 
         var now = _clock.Elapsed.TotalSeconds;
+        if (t.State == TransferState.Transferring) _startedAt ??= now;
+        // A finished row keeps the average speed; a file too quick to time gets none.
+        if (t.State == TransferState.Done && _average == null)
+            _average = now - (_startedAt ?? 0) is var secs and > 0.05 ? " · " + Size((long)(t.TotalBytes / secs)) + "/s" : "";
         if (now - _lastSeconds >= 0.5)
         {
             var instant = (t.DoneBytes - _lastBytes) / (now - _lastSeconds);
@@ -55,7 +61,7 @@ public sealed partial class TransferItemViewModel(Transfer t) : ObservableObject
             TransferState.Waiting => Text.Get(Incoming ? "Transfer.Starting" : "Transfer.WaitingPhone"),
             TransferState.Transferring => Text.Format(Incoming ? "Transfer.Receiving" : "Transfer.Sending",
                 (int)Percent, Size(t.DoneBytes), Size(t.TotalBytes), Speed(), TimeLeft(t)),
-            TransferState.Done => Text.Format(Incoming ? "Transfer.Received" : "Transfer.Sent", Size(t.TotalBytes)),
+            TransferState.Done => Text.Format(Incoming ? "Transfer.Received" : "Transfer.Sent", Size(t.TotalBytes)) + _average,
             TransferState.Cancelled => Text.Get("Transfer.Cancelled"),
             _ => Text.Format("Transfer.Failed", ErrorText(t.ErrorCode)),
         };

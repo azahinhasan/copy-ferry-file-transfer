@@ -1,10 +1,10 @@
 // All UI text (SPEC section 13). A translation is a copy of `en` with the same keys.
 const en = {
-  appName: 'CopyFerry',
+  appName: 'Copy Ferry File Transfer',
   tagline: 'Ferry files and clips across.',
 
   welcomeTitle: 'Send files to your PC',
-  welcomeHint: 'Install CopyFerry on your PC and join the same Wi-Fi.',
+  welcomeHint: 'Install Copy Ferry File Transfer on your PC and join the same Wi-Fi.',
   getStarted: 'Get started',
 
   permTitle: 'Allow access',
@@ -74,7 +74,7 @@ const en = {
   res_NOT_CONNECTED: 'Not connected. Check the Wi-Fi.',
   res_NOTHING_TO_SEND: 'The clipboard has no text to send.',
   tryAgain: 'Try again',
-  notYet: 'This part of CopyFerry is not built yet.',
+  notYet: 'This part of Copy Ferry File Transfer is not built yet.',
 
   devices: 'Devices',
   open: 'Open',
@@ -104,15 +104,15 @@ const en = {
   historyCleared: 'History cleared.',
 
   // Errors (SPEC section 17). Keys match engine error codes.
-  err_PC_NOT_FOUND: "Can't find your PC. Check both are on the same Wi-Fi. Windows may also be blocking CopyFerry.",
-  err_LOCAL_NETWORK_DENIED: 'CopyFerry needs local network access.',
+  err_PC_NOT_FOUND: "Can't find your PC. Check both are on the same Wi-Fi. Windows may also be blocking Copy Ferry File Transfer.",
+  err_LOCAL_NETWORK_DENIED: 'Copy Ferry File Transfer needs local network access.',
   err_CERT_CHANGED: "This PC's identity changed. Pair again.",
-  err_UPDATE_REQUIRED: 'Update CopyFerry. This phone and the PC use different versions.',
+  err_UPDATE_REQUIRED: 'Update Copy Ferry File Transfer. This phone and the PC use different versions.',
   err_UNPAIRED_BY_PC: 'The PC removed this phone. Pair again to connect.',
   err_PAIR_AGAIN: 'Pair this phone with your PC again.',
   err_TOKEN_INVALID: 'This code has expired or was already used. Show a new code on the PC.',
   err_PAIRING_REJECTED: 'The PC did not allow this phone.',
-  err_NOT_A_COPYFERRY_CODE: 'That is not a CopyFerry code.',
+  err_NOT_A_COPYFERRY_CODE: 'That is not a Copy Ferry File Transfer code.',
   err_SCANNER_UNAVAILABLE: 'The QR scanner needs Google Play services. Type the PC address instead.',
   err_BAD_ADDRESS: 'Type the address shown on the PC, like 192.168.0.10.',
   err_PAIRING_CLOSED: 'On the PC, open Pair a phone first, then tap Connect again.',

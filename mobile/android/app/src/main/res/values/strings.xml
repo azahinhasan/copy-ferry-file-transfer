@@ -1,13 +1,13 @@
 <resources>
-    <string name="app_name">CopyFerry</string>
+    <string name="app_name">Copy Ferry File Transfer</string>
     <string name="notif_channel">Connection</string>
-    <string name="notif_connected">CopyFerry · Connected to %1$s</string>
-    <string name="notif_connecting">CopyFerry · Connecting…</string>
-    <string name="notif_offline">CopyFerry · Offline</string>
+    <string name="notif_connected">Copy Ferry File Transfer · Connected to %1$s</string>
+    <string name="notif_connecting">Copy Ferry File Transfer · Connecting…</string>
+    <string name="notif_offline">Copy Ferry File Transfer · Offline</string>
     <string name="notif_disconnect">Disconnect</string>
     <string name="notif_send_clipboard">Send clipboard</string>
-    <string name="notif_sending">Sending %1$s · %2$d%%</string>
-    <string name="notif_receiving">Receiving %1$s · %2$d%%</string>
+    <string name="notif_sending">Sending %1$s · %2$d%% · %3$s</string>
+    <string name="notif_receiving">Receiving %1$s · %2$d%% · %3$s</string>
     <string name="notif_files_channel">Received files</string>
     <string name="notif_received_one">Received %1$s</string>
     <string name="notif_received_many">Received %1$d files</string>
