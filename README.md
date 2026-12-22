@@ -1,7 +1,11 @@
-# CopyFerry
+# Copy Ferry File Transfer
 
 Ferry files and clips across: LAN file and clipboard sharing between an Android phone and a Windows PC.
 Product spec: [docs/SPEC.md](docs/SPEC.md). Wire protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+![Copy Ferry File Transfer in the dark theme: the PC app and the phone app side by side](docs/screenshots/copyferry-dark.png)
+
+![The same screens in the warm theme](docs/screenshots/copyferry-warm.png)
 
 | Folder     | What it is                                                               |
 |------------|--------------------------------------------------------------------------|
