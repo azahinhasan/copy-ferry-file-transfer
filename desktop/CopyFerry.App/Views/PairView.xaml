@@ -7,7 +7,7 @@
         <TextBlock Style="{StaticResource Hint}" Text="{DynamicResource Pair.Hint}" />
 
         <!-- Always black on white so it scans in every theme. -->
-        <Border Margin="0,16" Width="196" Height="196" Background="White" CornerRadius="4" Padding="4"
+        <Border Margin="0,16" Width="196" Height="196" Background="White" CornerRadius="{StaticResource Radius}" Padding="4"
                 Visibility="{Binding HasQr, Converter={StaticResource Vis}}">
             <Image Source="{Binding Qr}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
                    AutomationProperties.Name="{DynamicResource Pair.QrName}" />
@@ -27,6 +27,6 @@
         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{DynamicResource Pair.NoNetwork}"
                    Visibility="{Binding HasNetwork, Converter={StaticResource NotVis}}" />
 
-        <Button Margin="0,18,0,0" HorizontalAlignment="Left" IsCancel="True" Content="{DynamicResource Common.Cancel}" Command="{Binding CancelCommand}" />
+        <Button Margin="0,18,0,0" HorizontalAlignment="Stretch" IsCancel="True" Content="{DynamicResource Common.Cancel}" Command="{Binding CancelCommand}" />
     </StackPanel>
 </UserControl>

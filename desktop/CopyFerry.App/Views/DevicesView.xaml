@@ -14,15 +14,15 @@
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Content="{DynamicResource Devices.Unpair}"
                                         Command="{Binding DataContext.UnpairCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                                <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="4" Background="{DynamicResource Tint}" Margin="0,0,12,0">
+                                <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="{StaticResource Radius}" Background="{DynamicResource Tint}" Margin="0,0,12,0">
                                     <c:Icon Kind="phone" Foreground="{DynamicResource Accent}" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource RowTitle}" Text="{Binding Name}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
+                                        <Rectangle Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <Rectangle.Style>
+                                                <Style TargetType="Rectangle">
                                                     <Setter Property="Fill" Value="{DynamicResource Muted}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding Connected}" Value="True">
@@ -30,8 +30,8 @@
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
+                                            </Rectangle.Style>
+                                        </Rectangle>
                                         <TextBlock Style="{StaticResource Secondary}" Text="{Binding Detail}" />
                                     </StackPanel>
                                 </StackPanel>
@@ -47,9 +47,9 @@
                 <TextBlock Style="{StaticResource Hint}" HorizontalAlignment="Center" Text="{DynamicResource Devices.EmptyHint}" />
             </StackPanel>
 
-            <Button Style="{StaticResource Fill}" HorizontalAlignment="Left" Margin="0,18,0,0" Command="{Binding PairCommand}" AutomationProperties.Name="{DynamicResource Devices.Pair}">
+            <Button Style="{StaticResource Fill}" HorizontalAlignment="Center" Margin="0,24,0,0" MinWidth="280" MinHeight="58" Padding="32,0" FontSize="16" Command="{Binding PairCommand}" AutomationProperties.Name="{DynamicResource Devices.Pair}">
                 <StackPanel Orientation="Horizontal">
-                    <c:Icon Kind="plus" Margin="0,0,10,0" />
+                    <c:Icon Kind="plus" Size="22" Margin="0,0,10,0" />
                     <TextBlock Text="{DynamicResource Devices.Pair}" />
                 </StackPanel>
             </Button>
