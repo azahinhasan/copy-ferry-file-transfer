@@ -1,0 +1,202 @@
+package app.copyferry.engine
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import app.copyferry.BuildConfig
+import app.copyferry.engine.db.AppDb
+import app.copyferry.engine.db.PcEntity
+import app.copyferry.engine.net.Envelope
+import app.copyferry.engine.net.LinkState
+import app.copyferry.engine.net.MessageTypes
+import app.copyferry.engine.net.PcConnection
+import app.copyferry.engine.net.StopReason
+import app.copyferry.engine.net.helloData
+import app.copyferry.engine.pairing.PairingClient
+import app.copyferry.engine.pairing.PairingException
+import app.copyferry.engine.pairing.QrPayload
+import app.copyferry.engine.security.SecretBox
+import app.copyferry.engine.service.ConnectionService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The phone engine (SPEC section 3): pairing, connections, storage.
+ * Lives in the app process, not in React Native, so it keeps working with the UI closed.
+ * JavaScript only reads [state] and sends commands.
+ */
+object Engine {
+  /** Connection states from SPEC section 6. "searching" arrives with mDNS in M7. */
+  object Status {
+    const val UNPAIRED = "unpaired"
+    const val CONNECTING = "connecting"
+    const val CONNECTED = "connected"
+    const val OFFLINE = "offline"
+  }
+
+  data class Pc(val id: String, val name: String, val status: String, val lastSeenAt: Long?)
+
+  /** [error] is a code the UI turns into a message: LOCAL_NETWORK_DENIED, CERT_CHANGED, UPDATE_REQUIRED, UNPAIRED_BY_PC. */
+  data class State(val status: String, val pcs: List<Pc>, val error: String?)
+
+  private lateinit var app: Context
+  private lateinit var db: AppDb
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  private val _state = MutableStateFlow(State(Status.UNPAIRED, emptyList(), null))
+  val state: StateFlow<State> = _state
+
+  @Volatile private var pcs: List<PcEntity> = emptyList()
+  @Volatile private var attached = false
+  @Volatile private var stickyError: String? = null
+  private val links = ConcurrentHashMap<String, LinkState>()
+  private val certChanged = ConcurrentHashMap<String, Boolean>()
+  private val connections = ConcurrentHashMap<String, PcConnection>()
+
+  val deviceId: String by lazy {
+    val prefs = app.getSharedPreferences("engine", Context.MODE_PRIVATE)
+    prefs.getString("deviceId", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("deviceId", it).apply() }
+  }
+
+  /** Default device name: the phone model (SPEC section 14). */
+  val deviceName: String get() = Build.MODEL.take(32)
+
+  fun init(context: Context) {
+    if (::app.isInitialized) return
+    app = context.applicationContext
+    db = AppDb.create(app)
+    scope.launch {
+      db.pcs().observeAll().collect { list ->
+        pcs = list
+        if (attached) syncConnections()
+        publish()
+        if (list.isNotEmpty()) ensureService()
+      }
+    }
+  }
+
+  /** Starts the foreground service if anything is paired. Safe to call often. */
+  fun ensureService() {
+    if (pcs.isNotEmpty() && !attached) ConnectionService.start(app)
+  }
+
+  /** Pairs from the QR code text. Returns the PC name, or throws [PairingException]. */
+  suspend fun pairFromQr(text: String): String = withContext(Dispatchers.IO) {
+    if (!hasLocalNetworkPermission()) throw PairingException("LOCAL_NETWORK_DENIED")
+    val qr = QrPayload.parse(text) ?: throw PairingException("NOT_A_COPYFERRY_CODE")
+    val result = PairingClient(deviceId, deviceName).pair(qr)
+    db.pcs().upsert(PcEntity(
+      id = result.pcId, name = result.name, secret = SecretBox.seal(result.secret.toByteArray()),
+      certFingerprint = qr.fp, hosts = qr.hosts.joinToString(","), port = qr.port,
+      lastAddress = result.host, pairedAt = System.currentTimeMillis(), lastSeenAt = null))
+    stickyError = null
+    result.name
+  }
+
+  /** Tells the PC (if connected), then forgets it (SPEC section 7). */
+  suspend fun unpair(pcId: String) = withContext(Dispatchers.IO) {
+    connections.remove(pcId)?.let { it.send(Envelope.create(MessageTypes.DEVICE_UNPAIR)); it.stop() }
+    db.pcs().delete(pcId)
+  }
+
+  fun reconnectNow() {
+    ensureService()
+    connections.values.forEach { it.reconnectNow() }
+  }
+
+  // Called by ConnectionService.
+  internal fun attach() {
+    attached = true
+    syncConnections()
+  }
+
+  internal fun detach() {
+    attached = false
+    connections.values.forEach { it.stop() }
+    connections.clear()
+    links.clear()
+    publish()
+  }
+
+  private fun syncConnections() {
+    val ids = pcs.map { it.id }.toSet()
+    connections.keys.filter { it !in ids }.forEach { id -> connections.remove(id)?.stop(); links.remove(id) }
+    for (pc in pcs) {
+      if (connections.containsKey(pc.id)) continue
+      val secret = try { String(SecretBox.open(pc.secret)) } catch (e: Exception) {
+        stickyError = "PAIR_AGAIN"; continue // Keystore key lost (e.g. restored backup)
+      }
+      val c = PcConnection(pc.id, pc.certFingerprint, secret, pc.port,
+        addresses = { pcs.firstOrNull { it.id == pc.id }?.let { p -> listOfNotNull(p.lastAddress) + p.hostList() }?.distinct().orEmpty() },
+        hello = { helloData(deviceId, deviceName, BuildConfig.VERSION_NAME) },
+        listener = connectionListener)
+      connections[pc.id] = c
+      c.start(scope)
+    }
+  }
+
+  private val connectionListener = object : PcConnection.Listener {
+    override fun onState(pcId: String, state: LinkState, certChanged: Boolean) {
+      links[pcId] = state
+      this@Engine.certChanged[pcId] = certChanged
+      publish()
+    }
+
+    override fun onConnected(pcId: String, address: String) {
+      scope.launch { db.pcs().markSeen(pcId, address, System.currentTimeMillis()) }
+    }
+
+    override fun onStopped(pcId: String, reason: StopReason) {
+      connections.remove(pcId)
+      links.remove(pcId)
+      when (reason) {
+        StopReason.UNPAIRED -> { stickyError = "UNPAIRED_BY_PC"; scope.launch { db.pcs().delete(pcId) } }
+        StopReason.UPDATE_REQUIRED -> stickyError = "UPDATE_REQUIRED"
+      }
+      publish()
+    }
+
+    override fun onMessage(pcId: String, message: Envelope) {
+      // Clipboard and transfers arrive in later milestones.
+    }
+  }
+
+  private fun publish() {
+    val list = pcs.map { pc ->
+      val s = when (links[pc.id]) {
+        LinkState.CONNECTED -> Status.CONNECTED
+        LinkState.CONNECTING -> Status.CONNECTING
+        else -> Status.OFFLINE
+      }
+      Pc(pc.id, pc.name, s, pc.lastSeenAt)
+    }
+    val status = when {
+      list.isEmpty() -> Status.UNPAIRED
+      list.any { it.status == Status.CONNECTED } -> Status.CONNECTED
+      list.any { it.status == Status.CONNECTING } -> Status.CONNECTING
+      else -> Status.OFFLINE
+    }
+    val error = when {
+      !hasLocalNetworkPermission() -> "LOCAL_NETWORK_DENIED"
+      stickyError != null -> stickyError
+      status != Status.CONNECTED && certChanged.values.any { it } -> "CERT_CHANGED"
+      else -> null
+    }
+    _state.value = State(status, list, error)
+  }
+
+  /** Android 17 (API 37) gates LAN access behind a runtime permission (SPEC section 11). */
+  fun hasLocalNetworkPermission(): Boolean =
+    Build.VERSION.SDK_INT < 37 ||
+      app.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
+
+  /** Re-reads permission state, e.g. after the user returns from system settings. */
+  fun refresh() = publish()
+}
