@@ -11,14 +11,27 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.UUID
 
-class ClipItem(val id: String, val text: String, val fromPc: Boolean, val at: Long)
+data class ClipItem(val id: String, val text: String, val fromPc: Boolean, val at: Long, val pinned: Boolean = false)
+
+/** Where clips are saved (Room in the app); writes may happen later, off the caller's thread. */
+interface ClipStore {
+  fun save(item: ClipItem)
+  fun delete(id: String)
+  fun prune(before: Long)
+}
 
 /**
  * Clipboard rules on the phone (SPEC section 10). Android only lets an app read the clipboard while it has focus,
  * so reading happens only from the app, the share sheet, the text selection menu or the transparent send activity.
  * Writing text from the PC works in the background.
  */
-class ClipboardSync(private val context: Context, private val changed: () -> Unit) {
+class ClipboardSync(
+  private val context: Context,
+  private val store: ClipStore?,
+  /** Sync switch: off leaves this phone's clipboard alone when the PC copies. */
+  private val applyRemote: () -> Boolean,
+  private val changed: () -> Unit,
+) {
   companion object {
     const val MAX_BYTES = 1024 * 1024
     private const val KEEP_MS = 24 * 60 * 60 * 1000L // clipboardHistory default: 1 day
@@ -27,8 +40,18 @@ class ClipboardSync(private val context: Context, private val changed: () -> Uni
       MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
   }
 
-  // shortcut: history lives in memory (1 day, the default); persist it in Room with the History setting in M7.
   private val items = mutableListOf<ClipItem>()
+
+  /** Saved clips at startup (newest first). */
+  fun load(saved: List<ClipItem>) {
+    // Merged, not replaced: a clip may already have arrived while the database was being read.
+    synchronized(items) {
+      items.addAll(saved.filter { s -> items.none { it.id == s.id || it.text == s.text } })
+      items.sortByDescending { it.at }
+      prune()
+    }
+    changed()
+  }
   @Volatile private var lastAppliedHash: String? = null
 
   fun all(): List<ClipItem> = synchronized(items) { prune(); items.toList() }
@@ -55,7 +78,7 @@ class ClipboardSync(private val context: Context, private val changed: () -> Uni
   /** Text from the PC: put it on the clipboard (clipboardApply: Automatically). */
   fun onRemote(data: JSONObject) {
     val text = data.optString("text")
-    if (text.isEmpty() || text.toByteArray().size > MAX_BYTES) return
+    if (!applyRemote() || text.isEmpty() || text.toByteArray().size > MAX_BYTES) return
     val h = hash(text)
     if (h == lastAppliedHash) return // the same text twice is applied once
     lastAppliedHash = h
@@ -70,6 +93,17 @@ class ClipboardSync(private val context: Context, private val changed: () -> Uni
 
   fun delete(id: String) {
     synchronized(items) { items.removeAll { it.id == id } }
+    store?.delete(id)
+    changed()
+  }
+
+  fun pin(id: String, pinned: Boolean) {
+    val item = synchronized(items) {
+      val i = items.indexOfFirst { it.id == id }
+      if (i < 0) return
+      items[i].copy(pinned = pinned).also { items[i] = it }
+    }
+    store?.save(item)
     changed()
   }
 
@@ -78,17 +112,26 @@ class ClipboardSync(private val context: Context, private val changed: () -> Uni
   }
 
   private fun remember(text: String, fromPc: Boolean) {
-    synchronized(items) {
-      items.removeAll { it.text == text }
-      items.add(0, ClipItem(UUID.randomUUID().toString(), text, fromPc, System.currentTimeMillis()))
-      prune()
+    val item = synchronized(items) {
+      // The same text moves to the top instead of repeating, and stays pinned if it was.
+      val old = items.firstOrNull { it.text == text }
+      if (old != null) { items.remove(old); store?.delete(old.id) }
+      ClipItem(UUID.randomUUID().toString(), text, fromPc, System.currentTimeMillis(), old?.pinned == true).also {
+        items.add(0, it)
+        prune()
+      }
     }
+    store?.save(item)
     changed()
   }
 
+  /** Unpinned clips older than a day go; at most 100 unpinned are kept. Pinned clips stay until deleted. */
   private fun prune() {
     val cutoff = System.currentTimeMillis() - KEEP_MS
-    items.removeAll { it.at < cutoff }
-    while (items.size > 100) items.removeAt(items.lastIndex)
+    val gone = items.filter { !it.pinned && it.at < cutoff } + items.filter { !it.pinned }.drop(100)
+    if (gone.isEmpty()) return
+    items.removeAll(gone.toSet())
+    store?.prune(cutoff)
+    gone.filter { it.at >= cutoff }.forEach { store?.delete(it.id) }
   }
 }

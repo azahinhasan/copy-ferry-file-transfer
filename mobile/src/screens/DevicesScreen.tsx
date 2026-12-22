@@ -1,41 +1,55 @@
-// M-13 Devices: unpair paired PCs, pair another.
+// Devices (from the chip): paired PCs with Unpair, then Pair new device.
 import React from 'react';
-import {Alert} from 'react-native';
-import {Body, Button, Card, Row, Screen} from '../components/ui';
+import {StyleSheet, View} from 'react-native';
+import {Icon} from '../components/Icon';
+import {ui} from '../components/Overlay';
+import {Button, Screen, SetRow, Title} from '../components/ui';
 import {Engine, useEngine} from '../engine';
+import {ago} from '../format';
 import type {RootProps} from '../navigation';
+import type {PcState} from '../native/NativeCopyFerryEngine';
 import {t} from '../strings';
 import {useColors} from '../theme';
+
+const state = (pc: PcState) =>
+  pc.status === 'connected' ? t('devConnected')
+  : pc.status === 'connecting' ? t('connecting')
+  : pc.lastSeenAt > 0 && Date.now() - pc.lastSeenAt < 86_400_000 ? t('devLastSeen', {when: ago(pc.lastSeenAt)})
+  : t('devOffline');
 
 export function DevicesScreen({navigation}: RootProps<'Devices'>) {
   const c = useColors();
   const s = useEngine();
 
-  const unpair = (id: string, name: string) =>
-    Alert.alert(t('unpair'), t('unpairConfirm', {name}), [
-      {text: t('cancel'), style: 'cancel'},
-      {text: t('unpair'), style: 'destructive', onPress: () => Engine.unpair(id)},
-    ]);
+  const unpair = async (pc: PcState) => {
+    if (!(await ui.confirm(t('unpairTitle', {name: pc.name}), t('unpairBody'), t('unpair'), t('cancel')))) return;
+    await Engine.unpair(pc.id).catch(() => {});
+    ui.toast(t('unpaired', {name: pc.name}));
+  };
 
   return (
     <Screen>
-      {s.pcs.length === 0 ? (
-        <Body muted>{t('noPcs')}</Body>
-      ) : (
-        <Card>
-          {s.pcs.map((pc, i) => (
-            <Row
-              key={pc.id}
-              title={pc.name}
-              last={i === s.pcs.length - 1}
-              detail={pc.status === 'connected' ? t('connected') : pc.status === 'connecting' ? t('connecting') : t('offline')}
-              detailColor={pc.status === 'connected' ? c.ok : c.muted}
-              right={<Button title={t('unpair')} hint={pc.name} onPress={() => unpair(pc.id, pc.name)} />}
-            />
-          ))}
-        </Card>
-      )}
-      <Button kind="primary" wide title={t('pairNewPc')} onPress={() => navigation.navigate('Pair')} />
+      <Title back={navigation.goBack}>{t('devices')}</Title>
+      {s.pcs.map(pc => (
+        <View key={pc.id} style={styles.row}>
+          <View style={[styles.icon, {backgroundColor: c.tint}]}>
+            <Icon name="pc" color={pc.status === 'connected' ? c.accent : c.muted} />
+          </View>
+          <View style={styles.flex}>
+            <SetRow title={pc.name} hint={state(pc)} right={<Button kind="small" title={t('unpair')} hint={pc.name} onPress={() => unpair(pc)} />} />
+          </View>
+        </View>
+      ))}
+      <View style={styles.actions}>
+        <Button kind="fill" icon="plus" title={t('pairNew')} onPress={() => navigation.navigate('Pair')} wide />
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: {flex: 1},
+  row: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  icon: {width: 36, height: 36, borderRadius: 4, alignItems: 'center', justifyContent: 'center'},
+  actions: {marginTop: 18},
+});

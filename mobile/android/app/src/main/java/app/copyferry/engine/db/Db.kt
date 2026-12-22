@@ -97,10 +97,36 @@ interface HistoryDao {
   suspend fun prune(before: Long)
 }
 
-@Database(entities = [PcEntity::class, HistoryEntity::class], version = 2, exportSchema = false)
+/** A clipboard clip (M-10). Pinned clips are kept past the 1-day limit. */
+@Entity(tableName = "clipboard_items")
+data class ClipEntity(
+  @PrimaryKey val id: String,
+  val text: String,
+  val fromPc: Boolean,
+  val at: Long,
+  val pinned: Boolean,
+)
+
+@Dao
+interface ClipDao {
+  @Query("SELECT * FROM clipboard_items ORDER BY at DESC")
+  suspend fun all(): List<ClipEntity>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsert(clip: ClipEntity)
+
+  @Query("DELETE FROM clipboard_items WHERE id = :id")
+  suspend fun delete(id: String)
+
+  @Query("DELETE FROM clipboard_items WHERE pinned = 0 AND at < :before")
+  suspend fun prune(before: Long)
+}
+
+@Database(entities = [PcEntity::class, HistoryEntity::class, ClipEntity::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
   abstract fun pcs(): PcDao
   abstract fun history(): HistoryDao
+  abstract fun clips(): ClipDao
 
   companion object {
     /** Keeps paired PCs; adds the history table. */
@@ -114,7 +140,17 @@ abstract class AppDb : RoomDatabase() {
       }
     }
 
+    /** Keeps PCs and history; adds saved clips with their pinned flag (redesign). */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          "CREATE TABLE IF NOT EXISTS `clipboard_items` (`id` TEXT NOT NULL, `text` TEXT NOT NULL, `fromPc` INTEGER NOT NULL, " +
+            "`at` INTEGER NOT NULL, `pinned` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+      }
+    }
+
     fun create(context: Context): AppDb =
-      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").addMigrations(MIGRATION_1_2).build()
+      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
   }
 }

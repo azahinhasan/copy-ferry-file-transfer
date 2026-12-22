@@ -1,11 +1,13 @@
 // M-03 Pair: scan the QR code, or type the PC address. M-04 Compare code: manual pairing only.
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Linking, StyleSheet, Text, TextInput, View} from 'react-native';
-import {Body, Button, H2, Screen} from '../components/ui';
+import {ActivityIndicator, Linking, StyleSheet, Text, View} from 'react-native';
+import {Icon, Mark} from '../components/Icon';
+import {ui} from '../components/Overlay';
+import {Button, Field, Screen, Title, Txt} from '../components/ui';
 import {Engine} from '../engine';
 import type {RootProps} from '../navigation';
 import {errorText, t} from '../strings';
-import {minTarget, radius, useColors} from '../theme';
+import {font, useColors} from '../theme';
 
 export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
   const c = useColors();
@@ -35,11 +37,14 @@ export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
   };
 
   // First pairing swaps the whole stack to Main; pairing another PC returns to Devices.
-  const done = () => navigation.canGoBack() && navigation.goBack();
+  const done = (name: string) => {
+    if (name) ui.toast(t('paired', {name}));
+    if (navigation.canGoBack()) navigation.goBack();
+  };
+  const back = navigation.canGoBack() ? navigation.goBack : undefined;
 
   const scan = () => run(async () => {
-    await Engine.scanAndPair();
-    done();
+    done(await Engine.scanAndPair());
   });
 
   const connect = () => run(async () => {
@@ -51,8 +56,8 @@ export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
   const answer = (accept: boolean) => run(async () => {
     comparing.current = false;
     if (!accept) setCode(null);
-    await Engine.confirmManualPair(accept);
-    if (accept) done();
+    const name = await Engine.confirmManualPair(accept);
+    if (accept) done(name);
   });
 
   const message = errorText(error);
@@ -60,14 +65,17 @@ export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
     <>
       {busy ? (
         <View style={styles.row} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={c.primary} />
-          <Body muted>{t('pairWaiting')}</Body>
+          <ActivityIndicator color={c.accent} />
+          <Txt muted style={styles.flex}>{t('pairWaiting')}</Txt>
         </View>
       ) : null}
       {message ? (
         <View accessibilityLiveRegion="polite" style={styles.gap}>
-          <Body color={c.bad}>{message}</Body>
-          {error === 'LOCAL_NETWORK_DENIED' ? <Button title={t('openSettings')} onPress={() => Linking.openSettings()} /> : null}
+          <View style={styles.row}>
+            <Icon name="warn" color={c.accent} />
+            <Txt style={styles.flex}>{message}</Txt>
+          </View>
+          {error === 'LOCAL_NETWORK_DENIED' ? <Button kind="small" title={t('openSettings')} onPress={() => Linking.openSettings()} /> : null}
         </View>
       ) : null}
     </>
@@ -76,16 +84,18 @@ export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
   if (code) {
     return (
       <Screen>
-        <H2>{t('compareTitle')}</H2>
+        <Title back={back}>{t('compareTitle')}</Title>
         <Text
-          style={[styles.code, {color: c.text}]}
+          style={[font.heavy, styles.code, {color: c.text}]}
           accessibilityLabel={code.split('').join(' ')}
           accessibilityLiveRegion="polite">
           {`${code.slice(0, 3)} ${code.slice(3)}`}
         </Text>
-        <Body muted>{t('compareHint')}</Body>
-        <Button kind="primary" title={t('yesPair')} onPress={() => answer(true)} disabled={busy} />
-        <Button title={t('noCancel')} onPress={() => answer(false)} disabled={busy} />
+        <Txt muted center>{t('compareHint')}</Txt>
+        <View style={styles.gap}>
+          <Button kind="fill" title={t('yesPair')} onPress={() => answer(true)} disabled={busy} wide />
+          <Button title={t('noCancel')} onPress={() => answer(false)} disabled={busy} wide />
+        </View>
         {status}
       </Screen>
     );
@@ -93,34 +103,39 @@ export function PairScreen({navigation}: RootProps<'Pair' | 'FirstPair'>) {
 
   return (
     <Screen>
-      <H2>{t('pairTitle')}</H2>
-      <Body muted>{t('pairHint')}</Body>
-      <Button kind="hero" title={t('scanQr')} onPress={scan} disabled={busy} />
+      <Title back={back}>{t('pairTitle')}</Title>
+      {back ? null : <View style={styles.mark}><Mark size={56} /></View>}
+      <Txt muted>{t('pairHint')}</Txt>
+      <View style={styles.gap}>
+        <Button kind="fill" icon="plus" title={t('scanQr')} onPress={scan} disabled={busy} wide />
+      </View>
 
-      <Body muted>{t('typeAddress')}</Body>
-      <TextInput
+      <Txt muted style={styles.or}>{t('typeAddress')}</Txt>
+      <View style={styles.row}>
+      <Field
+        label={t('addressLabel')}
         value={address}
         onChangeText={setAddress}
         placeholder="192.168.0.10"
-        placeholderTextColor={c.muted}
-        accessibilityLabel={t('addressLabel')}
         keyboardType="numbers-and-punctuation"
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="go"
         onSubmitEditing={() => address.trim() && connect()}
         editable={!busy}
-        style={[styles.input, {color: c.text, backgroundColor: c.surface, borderColor: c.line}]}
       />
       <Button title={t('connect')} onPress={connect} disabled={busy || !address.trim()} />
+      </View>
       {status}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {flexDirection: 'row', gap: 10, alignItems: 'center'},
-  gap: {gap: 8},
-  code: {fontSize: 44, fontWeight: '700', letterSpacing: 4, textAlign: 'center', marginVertical: 12, fontVariant: ['tabular-nums']},
-  input: {minHeight: minTarget, borderWidth: 1, borderRadius: radius.s, paddingHorizontal: 12, fontSize: 16},
+  flex: {flex: 1},
+  row: {flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 12},
+  gap: {gap: 12, marginTop: 18},
+  mark: {marginBottom: 18},
+  or: {marginTop: 28},
+  code: {fontSize: 52, letterSpacing: 4, textAlign: 'center', marginVertical: 18, fontVariant: ['tabular-nums']},
 });

@@ -1,9 +1,9 @@
-// Numbers for transfer rows: "Sending · 64% · 320 MB of 500 MB · 24 MB/s · 8 s left".
+// Status lines for file rows (REDESIGN section 5): "Sending · 35 MB/s · 3 s left", "Sent · 10.5 MB", "Failed · tap to retry".
 import type {HistoryEntry, TransferState} from './native/NativeCopyFerryEngine';
-import {errorText, t} from './strings';
+import {t} from './strings';
 
 export function size(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`;
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1).replace(/\.0$/, '')} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2).replace(/\.?0+$/, '')} GB`;
@@ -24,25 +24,21 @@ export function transferTitle(tr: {name: string; fileCount: number}): string {
   return tr.fileCount === 1 ? tr.name : t('trFiles', {name: tr.name, count: String(tr.fileCount)});
 }
 
+/** Only sent files can be retried from this phone; a retry starts from the device that sent them. */
+const ended = (state: string, outgoing: boolean) =>
+  t(state === 'failed' ? 'trFailed' : 'trCancelled') + (outgoing ? ` · ${t('tapRetry')}` : '');
+
 export function transferStatus(tr: TransferState): string {
   switch (tr.state) {
     case 'waiting':
-      return t('trWaiting');
+      return t(tr.asking ? 'trAsking' : 'trWaiting');
     case 'transferring':
-      return t(tr.incoming ? 'trReceiving' : 'trSending', {
-        pct: String(percent(tr)),
-        done: size(tr.done),
-        total: size(tr.total),
-        speed: tr.speed > 0 ? `${size(tr.speed)}/s` : '…',
-        left: timeLeft(tr),
-      });
+      return t(tr.incoming ? 'trReceiving' : 'trSending', {speed: tr.speed > 0 ? `${size(tr.speed)}/s` : '…', left: timeLeft(tr)});
     case 'done':
       // speed is the average once done; a file too small to time gets none.
       return t(tr.incoming ? 'trReceived' : 'trSent', {total: size(tr.total)}) + (tr.speed > 0 ? ` · ${size(tr.speed)}/s` : '');
-    case 'cancelled':
-      return t('trCancelled');
     default:
-      return t('trFailed', {reason: errorText(tr.error || 'FAILED', 'err_FAILED') ?? ''});
+      return ended(tr.state, !tr.incoming);
   }
 }
 
@@ -57,20 +53,33 @@ export function day(ms: number, now = Date.now()): string {
   return d.toLocaleDateString(undefined, sameYear ? {day: 'numeric', month: 'short'} : {day: 'numeric', month: 'short', year: 'numeric'});
 }
 
-/** "Received · 2.4 MB · Today" */
-export function historyStatus(h: HistoryEntry, now = Date.now()): string {
-  const what =
-    h.state === 'done'
-      ? t(h.outgoing ? 'trSent' : 'trReceived', {total: size(h.totalBytes)})
-      : h.state === 'cancelled'
-        ? t('trCancelled')
-        : t('trFailed', {reason: errorText(h.error || 'FAILED', 'err_FAILED') ?? ''});
-  return `${what} · ${day(h.finishedAt, now)}`;
+const clock = (ms: number) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** "Received · 2.4 MB", or with the time ("· 14:05") in History, where the day is the group heading. */
+export function historyStatus(h: HistoryEntry, withTime = true): string {
+  const what = h.state === 'done' ? t(h.outgoing ? 'trSent' : 'trReceived', {total: size(h.totalBytes)}) : ended(h.state, h.outgoing);
+  return withTime ? `${what} · ${clock(h.finishedAt)}` : what;
+}
+
+export type RowState = 'running' | 'done' | 'failed';
+/** What a file row shows, from a live transfer or a saved one. */
+export type RowData = {id: string; name: string; count: number; outgoing: boolean; state: RowState; status: string; pct: number};
+
+export function liveRow(tr: TransferState): RowData {
+  const state: RowState = tr.state === 'waiting' || tr.state === 'transferring' ? 'running' : tr.state === 'done' ? 'done' : 'failed';
+  return {id: tr.id, name: tr.name, count: tr.fileCount, outgoing: !tr.incoming, state, status: transferStatus(tr), pct: percent(tr)};
+}
+
+export function savedRow(h: HistoryEntry, withTime = true): RowData {
+  return {id: h.id, name: h.name, count: h.fileCount, outgoing: h.outgoing, state: h.state === 'done' ? 'done' : 'failed', status: historyStatus(h, withTime), pct: 100};
 }
 
 export type HistoryFilter = 'all' | 'sent' | 'received' | 'failed';
 
-/** D-07/M-11 filters plus search by name. */
+/** Filters plus search by name. */
 export function filterHistory(list: HistoryEntry[], filter: HistoryFilter, search: string): HistoryEntry[] {
   const q = search.trim().toLowerCase();
   return list.filter(h => {
@@ -81,6 +90,17 @@ export function filterHistory(list: HistoryEntry[], filter: HistoryFilter, searc
       : true;
     return keep && (q === '' || transferTitle(h).toLowerCase().includes(q));
   });
+}
+
+/** Newest first, in Today / Yesterday / date groups. */
+export function byDay(list: HistoryEntry[], now = Date.now()): {title: string; data: HistoryEntry[]}[] {
+  const groups: {title: string; data: HistoryEntry[]}[] = [];
+  for (const h of list) {
+    const title = day(h.finishedAt, now);
+    if (groups.at(-1)?.title === title) groups.at(-1)!.data.push(h);
+    else groups.push({title, data: [h]});
+  }
+  return groups;
 }
 
 export function ago(ms: number, now = Date.now()): string {
