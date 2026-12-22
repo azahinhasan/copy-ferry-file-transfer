@@ -34,7 +34,7 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,22">
                         <c:Mark />
                         <TextBlock Margin="10,0,0,0" FontSize="15" FontWeight="ExtraBold" TextWrapping="Wrap" Width="140" VerticalAlignment="Center"
-                                   Text="{DynamicResource App.Name}" Visibility="{DynamicResource NavLabelVis}" />
+                                   Text="{DynamicResource App.Short}" Visibility="{DynamicResource NavLabelVis}" />
                     </StackPanel>
 
                     <!-- Device chip: opens Devices. Grey with a still dot when offline. -->

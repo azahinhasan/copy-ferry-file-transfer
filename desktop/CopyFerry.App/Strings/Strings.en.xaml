@@ -3,6 +3,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <sys:String x:Key="App.Name">Copy Ferry Local File Transfer</sys:String>
+    <sys:String x:Key="App.Short">Copy Ferry</sys:String>
 
     <sys:String x:Key="Nav.Send">Send</sys:String>
     <sys:String x:Key="Nav.Clipboard">Clipboard</sys:String>
@@ -15,10 +16,10 @@
     <sys:String x:Key="Status.Connected">Connected</sys:String>
     <sys:String x:Key="Status.Offline">Offline</sys:String>
 
-    <!-- Send. The headline reads "Send anything." with the last word rotating. -->
+    <!-- Send. The headline reads "Send anything.". -->
     <sys:String x:Key="Send.Word">Send</sys:String>
     <sys:String x:Key="Send.Spoken">Send anything</sys:String>
-    <sys:String x:Key="Send.Words">anything|photos|videos|text|links</sys:String>
+    <sys:String x:Key="Send.Anything">anything</sys:String>
     <sys:String x:Key="Send.Choose">Choose files</sys:String>
     <sys:String x:Key="Send.MoreChoices">More ways to choose</sys:String>
     <sys:String x:Key="Send.ChooseFolder">Choose folder</sys:String>

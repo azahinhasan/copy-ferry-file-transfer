@@ -49,7 +49,7 @@ Bangla file names must fall back to a system Bangla font.
 
 - Every Window, and the ContextMenu and ToolTip styles (popups are their own windows), set `TextOptions.TextFormattingMode="Ideal"`, `TextRenderingMode="Grayscale"` and `TextHintingMode="Auto"`. Windows built in code call `ThemeManager.SmoothText`.
 - No `TextFormattingMode="Display"`, `ClearTypeHint="Enabled"`, `BitmapCache` or `EdgeMode="Aliased"` on or above text. `SnapsToDevicePixels` stays on shapes only.
-- The Send headline is drawn as vector shapes (`Controls/VectorText`, `FormattedText.BuildGeometry`, EdgeMode left unset): a TextBlock that has moved comes back with ClearType fringes. When the word animation ends, clear the animations and set Y = 0 and Opacity = 1 exactly. The headline's accessible name stays "Send anything".
+- The Send headline is drawn as vector shapes (`Controls/VectorText`, `FormattedText.BuildGeometry`, EdgeMode left unset): a TextBlock that has moved comes back with ClearType fringes. The headline's accessible name stays "Send anything".
 - `app.manifest` declares PerMonitorV2 DPI awareness, so text is drawn at each monitor's own scale instead of stretched.
 - Inter loads as its real 400, 500, 600, 700 and 800 faces, never a fallback font or simulated bold. `FontTests` checks this.
 
@@ -68,10 +68,10 @@ Buttons 50 high, small buttons and icon buttons at least 44. Sidebar 218 wide, c
 |---|---|
 | Send, Clipboard, History, Devices, Settings, device chip at the bottom | Home, Clips, History, Settings |
 
-Phone Devices opens from the device chip. Remove the Clipboard row from phone Settings because it is now a tab. Show **CopyFerry** as the name inside the app and window title. Do **not** change the Android package ID, app data folder, mDNS name or installer ID: that would break updates and pairings.
+Phone Devices opens from the device chip. Remove the Clipboard row from phone Settings because it is now a tab. Show **Copy Ferry Local File Transfer** in the window title and **Copy Ferry** at the top of the sidebar. Do **not** change the Android package ID, app data folder, mDNS name or installer ID: that would break updates and pairings.
 
 ## 5. Screens
-**Send / Home.** Headline "Send" plus a rotating word: anything, photos, videos, text, links. Buttons: Choose files (filled), Send clipboard (outline). Phone shows the device chip under the headline. Then Recent: 5 rows on desktop, 4 on phone. Remove the separate Photos, Videos, Documents, Music and Folder buttons; on desktop offer "Choose folder" in a small menu beside Choose files. The whole desktop window accepts drops and shows "Release to send". Choosing files opens the **system picker** and sends immediately; the sample picker in the prototype is demo only.
+**Send / Home.** Headline "Send anything." on two lines, still: no rotating word, on desktop and phone. Buttons: Choose files (filled), Send clipboard (outline). Phone shows the device chip under the headline. Then Recent: 5 rows on desktop, 4 on phone. Remove the separate Photos, Videos, Documents, Music and Folder buttons; on desktop offer "Choose folder" in a small menu beside Choose files. The whole desktop window accepts drops and shows "Release to send". Choosing files opens the **system picker** and sends immediately; the sample picker in the prototype is demo only.
 
 **File row.** Type icon, name (one line, ellipsis), status line, then state: percentage, tick or warning. Running rows have a 4 px progress bar and a cancel button. Status text: `Sending · 35 MB/s · 3 s left` (hide speed on phone), `Sent · 10.5 MB`, `Received · 10.5 MB`, `Failed · tap to retry`, `Cancelled · tap to retry`.
 Main action: open a received file, or retry a failed one. A retry starts from the device that sent the file. Menu: Send again or Show in folder, and Remove from history.
@@ -101,7 +101,6 @@ Easing "out" = cubic-bezier(0.2, 0.8, 0.2, 1).
 
 | Event | Animation | Time |
 |---|---|---|
-| Headline word | Old word moves up 70% and fades; new word rises from 60% | 250 ms out, 450 ms in, every 2.6 s |
 | Screen change | Content rises slightly and fades in | 250 to 450 ms, out |
 | New row | Moves down 14 px and fades in; other rows slide to make space | 450 ms, out |
 | File sent | Accent square with the file icon leaves toward the device chip while shrinking | 600 to 950 ms |
@@ -120,7 +119,7 @@ In the prototype the square flies between both devices because they share one pa
 Rules:
 - Progress is always real. Never animate ahead of the received bytes.
 - Animate only opacity and transform where possible; the progress bar uses a scale transform.
-- Stop the headline and pulse loops when the screen or window is hidden or in the tray.
+- Stop the pulse loops when the screen or window is hidden or in the tray.
 - Reduced motion: no movement, no loops, instant changes. Windows: `SystemParameters.ClientAreaAnimation`. Android: `AccessibilityInfo.isReduceMotionEnabled()` and its change event.
 - Phone: run animations on the UI thread with React Native Reanimated (check the version supports the project's React Native version). Progress events must not re-render the whole list.
 - Windows: Storyboards on `RenderTransform` and `Opacity`; keep list virtualization on.
@@ -137,7 +136,7 @@ Replace the old blue icons with the orange ferry in `icons/app/`.
 6. Search for remaining old icon files and delete unused ones. Windows and Android cache icons, so check after a clean install.
 
 ## 9. Accessibility
-Keep keyboard access, visible focus (2 px accent outline), screen reader labels on icon buttons, `aria`-equivalent live messages, 44 px targets, and layouts that survive 200% text size. The rotating headline is announced once as "Send anything".
+Keep keyboard access, visible focus (2 px accent outline), screen reader labels on icon buttons, `aria`-equivalent live messages, 44 px targets, and layouts that survive 200% text size. The headline is announced once as "Send anything".
 
 ## 10. Work order
 Stop after each step, run the tests, and show screenshots.

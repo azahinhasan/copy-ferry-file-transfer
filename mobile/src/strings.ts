@@ -41,10 +41,10 @@ const en = {
   connecting: 'Connecting…',
   offlineShort: 'Offline',
 
-  // Home. The headline reads "Send anything." with the last word rotating.
+  // Home. The headline reads "Send anything."
   sendWord: 'Send',
   sendSpoken: 'Send anything',
-  sendWords: 'anything|photos|videos|text|links',
+  sendAnything: 'anything',
   chooseFiles: 'Choose files',
   sendClipboard: 'Send clipboard',
   pcOffline: 'Your PC is offline',

@@ -1,8 +1,7 @@
 // Home: "Send anything." headline, the PC chip, Choose files / Send clipboard, then Recent (4 rows).
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {AppState, Linking, StyleSheet, Text, View} from 'react-native';
-import {useIsFocused} from '@react-navigation/native';
-import Animated, {LayoutAnimationConfig, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming} from 'react-native-reanimated';
+import React, {useCallback, useEffect, useRef} from 'react';
+import {Linking, StyleSheet, Text, View} from 'react-native';
+import {LayoutAnimationConfig} from 'react-native-reanimated';
 import {FileRow} from '../components/FileRow';
 import {kindOf} from '../components/Icon';
 import {setFlyTarget, ui} from '../components/Overlay';
@@ -11,7 +10,7 @@ import {Engine, useEngine} from '../engine';
 import {recentRows, rowCancel, rowMenu, rowPress, useHistory} from '../history';
 import {useSwitch} from '../prefs';
 import {errorText, t, type StringKey} from '../strings';
-import {timing, type, useColors} from '../theme';
+import {type, useColors} from '../theme';
 
 export function HomeScreen() {
   const s = useEngine();
@@ -79,46 +78,16 @@ export function HomeScreen() {
   );
 }
 
-/** "Send" and a word that changes every 2.6 s: out 250 ms, in 450 ms. Read once as "Send anything". */
+/** "Send anything." on two lines, read once as "Send anything". It stays still. */
 function Headline() {
   const c = useColors();
-  const words = t('sendWords').split('|');
-  const [i, setI] = useState(0);
-  const y = useSharedValue(0);
-  const focused = useIsFocused();
-  const still = useReducedMotion();
-  const [front, setFront] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', st => setFront(st === 'active'));
-    return () => sub.remove();
-  }, []);
-
-  useEffect(() => {
-    if (!focused || !front || still) return;
-    const next = () => setI(n => (n + 1) % words.length);
-    const leave = timing(250);
-    const enter = timing(450); // built here: the callback below runs on the UI thread
-    const id = setInterval(() => {
-      y.value = withTiming(-1, leave, done => {
-        if (!done) return;
-        runOnJS(next)();
-        y.value = 0.6;
-        y.value = withTiming(0, enter);
-      });
-    }, 2600);
-    return () => clearInterval(id);
-  }, [focused, front, still, words.length, y]);
-
-  const word = useAnimatedStyle(() => ({opacity: 1 - Math.abs(y.value), transform: [{translateY: y.value * 0.7 * 58}]}));
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={t('sendSpoken')} style={styles.huge}>
       <Text style={[type.huge, {color: c.text}]}>{t('sendWord')}</Text>
-      <View style={styles.clip}>
-        <Animated.Text numberOfLines={1} adjustsFontSizeToFit style={[type.huge, {color: c.text}, word]}>
-          {words[i]}
-          <Text style={{color: c.accent}}>.</Text>
-        </Animated.Text>
-      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[type.huge, styles.descender, {color: c.text}]}>
+        {t('sendAnything')}
+        <Text style={{color: c.accent}}>.</Text>
+      </Text>
     </View>
   );
 }
@@ -126,7 +95,8 @@ function Headline() {
 const styles = StyleSheet.create({
   flex: {flex: 1},
   huge: {marginBottom: 16},
-  clip: {overflow: 'hidden', paddingBottom: 10, marginBottom: -10},
+  // The line is as tall as the font, so the g of anything needs room below it, without moving what follows.
+  descender: {paddingBottom: 16, marginBottom: -16},
   actions: {gap: 12},
   offline: {flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12},
 });
