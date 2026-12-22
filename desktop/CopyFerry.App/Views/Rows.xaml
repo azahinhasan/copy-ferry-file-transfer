@@ -65,6 +65,12 @@
                             <ContentControl DockPanel.Dock="Right" Content="{Binding}" Margin="10,0,4,0" Focusable="False" VerticalAlignment="Center">
                                 <ContentControl.Style>
                                     <Style TargetType="ContentControl">
+                                        <!-- Waiting shows nothing here. Without a template the row's own template would nest itself until the stack overflows. -->
+                                        <Setter Property="ContentTemplate">
+                                            <Setter.Value>
+                                                <DataTemplate />
+                                            </Setter.Value>
+                                        </Setter>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding State}" Value="{x:Static vm:RowState.Running}">
                                                 <Setter Property="ContentTemplate" Value="{StaticResource EndRunning}" />
