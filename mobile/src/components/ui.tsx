@@ -14,6 +14,8 @@ export function Button(props: {
   disabled?: boolean;
   wide?: boolean;
   hint?: string;
+  /** For a choice among several (filters): read out as selected. */
+  selected?: boolean;
 }) {
   const c = useColors();
   const kind = props.kind ?? 'normal';
@@ -23,7 +25,7 @@ export function Button(props: {
       accessibilityRole="button"
       accessibilityLabel={props.title}
       accessibilityHint={props.hint}
-      accessibilityState={{disabled: !!props.disabled}}
+      accessibilityState={{disabled: !!props.disabled, selected: props.selected}}
       disabled={props.disabled}
       onPress={props.onPress}
       style={({pressed}) => [

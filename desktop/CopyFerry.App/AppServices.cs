@@ -13,6 +13,7 @@ public sealed record AppServices(
     PairingService Pairing,
     ConnectionHub Hub,
     TransferManager Transfers,
+    HistoryStore History,
     ClipboardService Clipboard,
     string CertFingerprint,
     int Port)

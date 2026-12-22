@@ -1,5 +1,5 @@
 // Numbers for transfer rows: "Sending · 64% · 320 MB of 500 MB · 24 MB/s · 8 s left".
-import type {TransferState} from './native/NativeCopyFerryEngine';
+import type {HistoryEntry, TransferState} from './native/NativeCopyFerryEngine';
 import {errorText, t} from './strings';
 
 export function size(bytes: number): string {
@@ -20,7 +20,7 @@ function timeLeft(tr: TransferState): string {
   return s < 60 ? `${Math.ceil(s)} s` : `${Math.ceil(s / 60)} min`;
 }
 
-export function transferTitle(tr: TransferState): string {
+export function transferTitle(tr: {name: string; fileCount: number}): string {
   return tr.fileCount === 1 ? tr.name : t('trFiles', {name: tr.name, count: String(tr.fileCount)});
 }
 
@@ -43,6 +43,43 @@ export function transferStatus(tr: TransferState): string {
     default:
       return t('trFailed', {reason: errorText(tr.error || 'FAILED', 'err_FAILED') ?? ''});
   }
+}
+
+/** "Today", "Yesterday", or a short date. */
+export function day(ms: number, now = Date.now()): string {
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((start(new Date(now)) - start(new Date(ms))) / 86_400_000);
+  if (days === 0) return t('today');
+  if (days === 1) return t('yesterday');
+  const d = new Date(ms);
+  const sameYear = d.getFullYear() === new Date(now).getFullYear();
+  return d.toLocaleDateString(undefined, sameYear ? {day: 'numeric', month: 'short'} : {day: 'numeric', month: 'short', year: 'numeric'});
+}
+
+/** "Received · 2.4 MB · Today" */
+export function historyStatus(h: HistoryEntry, now = Date.now()): string {
+  const what =
+    h.state === 'done'
+      ? t(h.outgoing ? 'trSent' : 'trReceived', {total: size(h.totalBytes)})
+      : h.state === 'cancelled'
+        ? t('trCancelled')
+        : t('trFailed', {reason: errorText(h.error || 'FAILED', 'err_FAILED') ?? ''});
+  return `${what} · ${day(h.finishedAt, now)}`;
+}
+
+export type HistoryFilter = 'all' | 'sent' | 'received' | 'failed';
+
+/** D-07/M-11 filters plus search by name. */
+export function filterHistory(list: HistoryEntry[], filter: HistoryFilter, search: string): HistoryEntry[] {
+  const q = search.trim().toLowerCase();
+  return list.filter(h => {
+    const keep =
+      filter === 'sent' ? h.outgoing && h.state === 'done'
+      : filter === 'received' ? !h.outgoing && h.state === 'done'
+      : filter === 'failed' ? h.state === 'failed'
+      : true;
+    return keep && (q === '' || transferTitle(h).toLowerCase().includes(q));
+  });
 }
 
 export function ago(ms: number, now = Date.now()): string {

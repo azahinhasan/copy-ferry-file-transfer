@@ -34,9 +34,11 @@ object Notifications {
   }
 
   /** Opens a received file with whatever app handles it. Never run automatically (SPEC section 7), only on a tap. */
-  fun openIntent(item: TransferItem): Intent {
-    val uri = item.savedUri
-    return if (uri != null) Intent(Intent.ACTION_VIEW).setDataAndType(uri, item.savedMime)
+  fun openIntent(item: TransferItem): Intent = openIntent(item.savedUri, item.savedMime)
+
+  /** One file opens in its app; null opens the Downloads list. */
+  fun openIntent(uri: android.net.Uri?, mime: String?): Intent {
+    return if (uri != null) Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
       .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     else Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
   }

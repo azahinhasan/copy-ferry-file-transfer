@@ -40,6 +40,9 @@ public partial class App : Application
         // shortcut: fixed to Downloads\CopyFerry; the saveFolder setting arrives with the full Settings page in M7.
         var transfers = new TransferManager(() => WindowsShell.DefaultSaveFolder);
         var clipboard = new ClipboardService(TimeProvider.System);
+        var history = new HistoryStore(db, TimeProvider.System);
+        history.Prune();
+        transfers.Finished += history.Record;
         WindowsShell.SyncStartWithWindows(settings);
 
         try
@@ -54,7 +57,7 @@ public partial class App : Application
             return;
         }
 
-        var services = new AppServices(settings, devices, pairing, hub, transfers, clipboard, CertificateStore.Fingerprint(cert), _server.Port);
+        var services = new AppServices(settings, devices, pairing, hub, transfers, history, clipboard, CertificateStore.Fingerprint(cert), _server.Port);
         MainWindow = new MainWindow { DataContext = new MainViewModel(services) };
         if (e.Args.Contains(WindowsShell.MinimizedArg)) MainWindow.WindowState = WindowState.Minimized;
         MainWindow.Show();

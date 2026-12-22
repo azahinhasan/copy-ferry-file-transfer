@@ -48,6 +48,9 @@ class TransferItem(
   /** Received: what Open shows (the single file). */
   @Volatile var savedUri: Uri? = null
   @Volatile var savedMime: String? = null
+  /** For history: the sent files, or the received files once verified. */
+  @Volatile var uris: List<Uri> = emptyList()
+  internal var recorded = false
   val createdAt = System.currentTimeMillis()
   val active get() = state == "waiting" || state == "transferring"
 
@@ -94,6 +97,10 @@ class Transfers(
   fun all(): List<TransferItem> = items.values.sortedByDescending { it.createdAt }.take(50)
   fun anyActive() = items.values.any { it.active }
 
+  /** Transfers that ended since the last call, each returned once (history records them). */
+  @Synchronized fun takeFinished(): List<TransferItem> =
+    items.values.filter { !it.active && !it.recorded }.onEach { it.recorded = true }
+
   // ---- Phone to PC ----
 
   /** Offers and uploads [uris] (picker, share sheet). Returns how many files were taken. */
@@ -102,6 +109,7 @@ class Transfers(
     if (sources.isEmpty()) return 0
     val first = sources[0].name
     val item = TransferItem(UUID.randomUUID().toString(), pcId, false, first, sources.size, sources.sumOf { it.size })
+    item.uris = sources.map { it.uri }
     items[item.id] = item
     item.job = scope.launch { slots.withPermit { upload(item, sources) } }
     changed()
@@ -197,6 +205,7 @@ class Transfers(
       post(c, "/v1/transfers/${item.id}/complete", JSONObject().put("files", hashes))
       val visible = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
       saved.forEach { resolver.update(it, visible, null, null) }
+      item.uris = saved.toList()
       item.state = "done"; changed()
       received(item)
     } catch (e: Throwable) {
@@ -247,6 +256,7 @@ class Transfers(
     val code = when (e) {
       is ApiError -> e.code
       is SourceGone -> "SOURCE_MISSING"
+      is SizeMismatch -> if (item.incoming) "SIZE_MISMATCH" else "SOURCE_CHANGED" // our file changed while sending
       is Unwritable -> "FOLDER_NOT_WRITABLE"
       is kotlinx.coroutines.CancellationException -> "CANCELLED"
       else -> "CONNECTION_LOST"
@@ -269,12 +279,12 @@ class Transfers(
       val n = input.read(buf)
       if (n < 0) break
       total += n
-      if (total > size) throw IOException("SIZE_MISMATCH")
+      if (total > size) throw SizeMismatch()
       digest.update(buf, 0, n)
       write(buf, n)
       item.done.addAndGet(n.toLong())
     }
-    if (total != size) throw IOException("SIZE_MISMATCH")
+    if (total != size) throw SizeMismatch()
   }
 
   private fun execute(c: PcConnection, item: TransferItem, req: Request): okhttp3.Response {
@@ -302,13 +312,16 @@ class Transfers(
     val r = context.contentResolver
     var name: String? = null
     var size = -1L
+    var indexed = -1L
     r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cur ->
       if (cur.moveToFirst()) {
         name = cur.getString(0)
-        if (!cur.isNull(1)) size = cur.getLong(1)
+        if (!cur.isNull(1)) indexed = cur.getLong(1)
       }
     }
-    if (size < 0) size = r.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+    // The file's own length first: MediaStore's SIZE goes stale when a file is rewritten outside it.
+    size = r.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+    if (size < 0) size = indexed
     if (size < 0) size = r.openInputStream(uri)?.use { s -> var n = 0L; val b = ByteArray(BUFFER); while (true) { val k = s.read(b); if (k < 0) break; n += k }; n } ?: -1
     val safeName = FileNames.split(name ?: uri.lastPathSegment ?: "file").second
     if (size < 0) null else Source(uri, safeName, size, r.getType(uri) ?: mimeOf(safeName))
@@ -323,6 +336,7 @@ class Transfers(
 
   private class ApiError(val code: String) : IOException(code)
   private class SourceGone : IOException()
+  private class SizeMismatch : IOException()
   private class Unwritable : IOException()
   private class Lost : IOException()
 }

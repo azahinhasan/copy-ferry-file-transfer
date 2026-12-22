@@ -29,6 +29,17 @@
             </Border>
         </Border>
 
+        <TextBlock Style="{StaticResource H4}" Margin="0,16,0,6" Text="{DynamicResource Settings.Privacy}" />
+        <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Row}" BorderThickness="0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource Settings.ClearHistory}" Command="{Binding ClearHistoryCommand}" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource Settings.HistoryKept}" />
+                </DockPanel>
+            </Border>
+        </Border>
+        <TextBlock Style="{StaticResource MutedText}" Margin="0,6" Text="{Binding HistoryMessage}" AutomationProperties.LiveSetting="Polite" />
+
         <TextBlock Style="{StaticResource MutedText}" Margin="0,16" Text="{DynamicResource Settings.More}" />
     </StackPanel>
 </UserControl>

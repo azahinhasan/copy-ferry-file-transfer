@@ -14,6 +14,7 @@
         <DataTemplate DataType="{x:Type vm:DevicesViewModel}"><v:DevicesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PairViewModel}"><v:PairView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ClipboardViewModel}"><v:ClipboardView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
     </Window.Resources>
     <Grid>

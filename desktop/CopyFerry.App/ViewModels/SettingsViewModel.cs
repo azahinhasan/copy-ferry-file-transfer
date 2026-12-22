@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
 using System.IO;
+using System.Windows;
 
 namespace CopyFerry.App.ViewModels;
 
@@ -11,6 +12,7 @@ public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Na
 {
     [ObservableProperty] public partial bool StartWithWindows { get; set; } = WindowsShell.StartsWithWindows;
     [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty] public partial string? HistoryMessage { get; set; }
 
     public string SaveFolder => s.Transfers.SaveRoot;
 
@@ -26,6 +28,17 @@ public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Na
         {
             Message = Text.Get("Settings.StartupBlocked"); // e.g. blocked by company policy
         }
+    }
+
+    /// <summary>Asks first (SPEC section 14). Files on disk are not touched.</summary>
+    [RelayCommand]
+    void ClearHistory()
+    {
+        var ok = MessageBox.Show(Text.Get("Settings.ClearHistoryConfirm"), Text.Get("Settings.ClearHistory"),
+            MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+        if (ok != MessageBoxResult.OK) return;
+        s.History.Clear();
+        HistoryMessage = Text.Get("Settings.HistoryCleared");
     }
 
     [RelayCommand]

@@ -17,7 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
         Send = new SendViewModel(s);
         Devices = new DevicesViewModel(s, () => StartPairingCommand.Execute(null));
         Pair = new PairViewModel(s, () => SelectedPage = Devices);
-        Pages = [Send, new ClipboardViewModel(s), new PlaceholderViewModel("Nav.History"), Devices, new SettingsViewModel(s)];
+        Pages = [Send, new ClipboardViewModel(s), new HistoryViewModel(s, Send, () => SelectedPage = Send), Devices, new SettingsViewModel(s)];
         SelectedPage = Send;
 
         // Store and hub events arrive on server threads.

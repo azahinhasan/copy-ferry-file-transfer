@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** A paired PC (SPEC section 15, "devices"). The secret is encrypted with Android Keystore. */
@@ -49,12 +51,70 @@ interface PcDao {
   suspend fun delete(id: String)
 }
 
-@Database(entities = [PcEntity::class], version = 1, exportSchema = false)
+/** A finished transfer (M-11). One row per transfer; the files are only kept as URIs. */
+@Entity(tableName = "history")
+data class HistoryEntity(
+  @PrimaryKey val id: String,
+  val pcId: String,
+  val outgoing: Boolean,
+  /** done | failed | cancelled */
+  val state: String,
+  /** First file name (one file) or top folder name (several). */
+  val name: String,
+  val fileCount: Int,
+  val totalBytes: Long,
+  val error: String?,
+  val finishedAt: Long,
+  /** Newline-separated. Received: the saved files. Sent: the picked files (readable until Android drops the grant). */
+  val uris: String,
+  val mime: String?,
+) {
+  fun uriList(): List<String> = uris.split('\n').filter { it.isNotBlank() }
+}
+
+@Dao
+interface HistoryDao {
+  // shortcut: newest 1000 only, filtered in JS; page it if people keep years of history.
+  @Query("SELECT * FROM history ORDER BY finishedAt DESC LIMIT 1000")
+  suspend fun all(): List<HistoryEntity>
+
+  @Query("SELECT * FROM history WHERE id = :id")
+  suspend fun get(id: String): HistoryEntity?
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsert(entry: HistoryEntity)
+
+  @Query("DELETE FROM history WHERE id = :id")
+  suspend fun delete(id: String)
+
+  @Query("DELETE FROM history")
+  suspend fun clear()
+
+  @Query("SELECT * FROM history WHERE finishedAt < :before")
+  suspend fun older(before: Long): List<HistoryEntity>
+
+  @Query("DELETE FROM history WHERE finishedAt < :before")
+  suspend fun prune(before: Long)
+}
+
+@Database(entities = [PcEntity::class, HistoryEntity::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
   abstract fun pcs(): PcDao
+  abstract fun history(): HistoryDao
 
   companion object {
+    /** Keeps paired PCs; adds the history table. */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          "CREATE TABLE IF NOT EXISTS `history` (`id` TEXT NOT NULL, `pcId` TEXT NOT NULL, `outgoing` INTEGER NOT NULL, " +
+            "`state` TEXT NOT NULL, `name` TEXT NOT NULL, `fileCount` INTEGER NOT NULL, `totalBytes` INTEGER NOT NULL, " +
+            "`error` TEXT, `finishedAt` INTEGER NOT NULL, `uris` TEXT NOT NULL, `mime` TEXT, PRIMARY KEY(`id`))",
+        )
+      }
+    }
+
     fun create(context: Context): AppDb =
-      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").build()
+      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").addMigrations(MIGRATION_1_2).build()
   }
 }

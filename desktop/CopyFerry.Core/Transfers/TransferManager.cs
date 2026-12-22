@@ -69,6 +69,9 @@ public sealed class TransferManager(Func<string> saveRoot)
     /// <summary>A transfer stopped because of something on this PC (cancel, disk full...). The phone should be told.</summary>
     public event Action<Transfer>? EndedHere;
 
+    /// <summary>A transfer reached Done, Failed or Cancelled (once). History records it from here.</summary>
+    public event Action<Transfer>? Finished;
+
     public IEnumerable<Transfer> All => _all.Values.OrderByDescending(t => t.CreatedAt);
 
     public string SaveRoot => saveRoot();
@@ -160,26 +163,36 @@ public sealed class TransferManager(Func<string> saveRoot)
     /// <summary>Builds an outgoing transfer from files and folders (a folder keeps its structure, SPEC section 9).</summary>
     public Transfer? CreateOutgoing(string deviceId, IEnumerable<string> paths)
     {
-        var files = new List<TransferFile>();
+        var files = new List<(string, string)>();
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
         foreach (var p in paths)
         {
-            if (File.Exists(p)) files.Add(Outgoing(p, Path.GetFileName(p)));
+            if (File.Exists(p)) files.Add((p, Path.GetFileName(p)));
             else if (Directory.Exists(p))
             {
                 var dir = new DirectoryInfo(p);
                 foreach (var fi in dir.EnumerateFiles("*", options))
-                    files.Add(Outgoing(fi.FullName, Path.Combine(dir.Name, Path.GetRelativePath(dir.FullName, fi.FullName))));
+                    files.Add((fi.FullName, Path.Combine(dir.Name, Path.GetRelativePath(dir.FullName, fi.FullName))));
             }
             if (files.Count > MaxFiles) break;
         }
-        if (files.Count == 0) return null;
-        var t = new Transfer(Guid.NewGuid().ToString(), deviceId, TransferDirection.Outgoing, files.Take(MaxFiles).ToList());
+        return CreateOutgoing(deviceId, files);
+    }
+
+    /// <summary>Files with the relative path each gets on the phone (History's Send again keeps the folder structure). Missing files are skipped.</summary>
+    public Transfer? CreateOutgoing(string deviceId, IEnumerable<(string Path, string Relative)> files)
+    {
+        var list = new List<TransferFile>();
+        foreach (var (path, relative) in files)
+        {
+            if (list.Count == MaxFiles) break;
+            if (!File.Exists(path)) continue;
+            list.Add(new(new TransferFileInfo($"f{list.Count + 1}", relative.Replace('\\', '/'), new FileInfo(path).Length, FileNames.MimeOf(path)), path));
+        }
+        if (list.Count == 0) return null;
+        var t = new Transfer(Guid.NewGuid().ToString(), deviceId, TransferDirection.Outgoing, list);
         Add(t);
         return t;
-
-        TransferFile Outgoing(string path, string relative) => new(new TransferFileInfo(
-            $"f{files.Count + 1}", relative.Replace('\\', '/'), new FileInfo(path).Length, FileNames.MimeOf(path)), path);
     }
 
     public static TransferOfferData OfferOf(Transfer t) => new(t.Id, t.Files.Select(f => f.Info).ToArray());
@@ -291,7 +304,7 @@ public sealed class TransferManager(Func<string> saveRoot)
         foreach (var t in _all.Values.Where(t => t.DeviceId == deviceId && t.IsActive)) End(t, TransferState.Failed, "CONNECTION_LOST");
     }
 
-    /// <summary>Forgets finished transfers (the Recent list's Clear). History arrives in M7.</summary>
+    /// <summary>Forgets finished transfers (the Recent list's Clear). History keeps its own copy.</summary>
     public void ClearFinished()
     {
         foreach (var t in _all.Values.Where(t => !t.IsActive)) _all.TryRemove(t.Id, out _);
@@ -324,6 +337,7 @@ public sealed class TransferManager(Func<string> saveRoot)
         if (t.State == s) return;
         t.State = s;
         Changed?.Invoke();
+        if (!t.IsActive) Finished?.Invoke(t);
     }
 
     Transfer? Find(string deviceId, string transferId, TransferDirection d) =>

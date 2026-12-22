@@ -37,6 +37,22 @@ export type ClipState = {
   at: number;
 };
 
+/** A finished transfer (M-11), newest first. */
+export type HistoryEntry = {
+  id: string;
+  /** One file name, or the first folder name for several files. */
+  name: string;
+  outgoing: boolean;
+  /** done | failed | cancelled */
+  state: string;
+  fileCount: number;
+  totalBytes: number;
+  /** Error code when failed, else empty. */
+  error: string;
+  /** Unix ms. */
+  finishedAt: number;
+};
+
 export type EngineState = {
   /** unpaired | connecting | connected | offline (SPEC section 6) */
   status: string;
@@ -47,6 +63,8 @@ export type EngineState = {
   transfers: TransferState[];
   /** Newest first, kept 1 day. */
   clips: ClipState[];
+  /** Goes up when history changes; reload it with getHistory(). */
+  historyVersion: number;
 };
 
 export interface Spec extends TurboModule {
@@ -66,6 +84,15 @@ export interface Spec extends TurboModule {
   openTransfer(id: string): Promise<void>;
   /** Reads this phone's clipboard (the app has focus) and sends it. Resolves SENT, NOT_CONNECTED or NOTHING_TO_SEND. */
   sendClipboard(): Promise<string>;
+  /** Up to 1000 entries, kept 30 days. */
+  getHistory(): Promise<HistoryEntry[]>;
+  /** Opens a received entry's file (or the Downloads list for several). Rejects MISSING when it was deleted. */
+  openHistory(id: string): Promise<void>;
+  /** Sends a failed or cancelled entry's files again. Resolves with how many could still be read; rejects NOT_CONNECTED. */
+  retryTransfer(id: string): Promise<number>;
+  /** Removes the entry only; files stay. */
+  removeHistory(id: string): Promise<void>;
+  clearHistory(): Promise<void>;
   copyClip(id: string): void;
   deleteClip(id: string): void;
   /** Retry now; also re-checks permissions. */

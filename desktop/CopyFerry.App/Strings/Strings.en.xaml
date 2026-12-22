@@ -76,6 +76,22 @@
     <sys:String x:Key="Clip.Minutes">{0} min</sys:String>
     <sys:String x:Key="Clip.Hours">{0} h</sys:String>
 
+    <!-- D-07 -->
+    <sys:String x:Key="History.Search">Search by name</sys:String>
+    <sys:String x:Key="History.All">All</sys:String>
+    <sys:String x:Key="History.Sent">Sent</sys:String>
+    <sys:String x:Key="History.Received">Received</sys:String>
+    <sys:String x:Key="History.Failed">Failed</sys:String>
+    <sys:String x:Key="History.Empty">Files you send or receive are listed here for 30 days.</sys:String>
+    <sys:String x:Key="History.NoMatch">Nothing matches.</sys:String>
+    <sys:String x:Key="History.SendAgain">Send again</sys:String>
+    <sys:String x:Key="History.Retry">Retry</sys:String>
+    <sys:String x:Key="History.Remove">Remove</sys:String>
+    <sys:String x:Key="History.Today">Today</sys:String>
+    <sys:String x:Key="History.Yesterday">Yesterday</sys:String>
+    <sys:String x:Key="History.Missing">That file was moved or deleted.</sys:String>
+    <sys:String x:Key="History.MissingAll">The original files were moved or deleted.</sys:String>
+
     <!-- D-08 -->
     <sys:String x:Key="Settings.General">General</sys:String>
     <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
@@ -83,6 +99,11 @@
     <sys:String x:Key="Settings.StartupBlocked">Windows did not allow this change. Your organisation may manage it.</sys:String>
     <sys:String x:Key="Settings.Files">Files</sys:String>
     <sys:String x:Key="Settings.SaveTo">Received files are saved to</sys:String>
+    <sys:String x:Key="Settings.Privacy">Privacy</sys:String>
+    <sys:String x:Key="Settings.HistoryKept">Transfer history is kept for 30 days.</sys:String>
+    <sys:String x:Key="Settings.ClearHistory">Clear history</sys:String>
+    <sys:String x:Key="Settings.ClearHistoryConfirm">Remove all transfer history? Your files stay where they are.</sys:String>
+    <sys:String x:Key="Settings.HistoryCleared">History cleared.</sys:String>
     <sys:String x:Key="Settings.More">More settings arrive in a later version.</sys:String>
     <sys:String x:Key="Empty.Title">Connect your phone</sys:String>
     <sys:String x:Key="Empty.Hint">Both must be on the same Wi-Fi.</sys:String>

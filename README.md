@@ -109,6 +109,11 @@ clipboard in the background, so from the phone send it yourself: *Send clipboard
 Share → *Send to PC*, or *Send to PC* in the menu that appears when you select text. Both apps keep a list of the last day's clips
 (*Clipboard* on the PC; *Settings → Clipboard* on the phone). The PC can pause sync.
 
+**History.** Every finished, failed or cancelled transfer is listed on the *History* page of both apps for 30 days. Filter by
+*Sent*, *Received* or *Failed*, or search by name. Received files can be opened; on the PC you can also send any earlier batch
+again. A failed or cancelled send has *Retry* (on the phone only for files picked in the app, not ones shared from another app).
+*Settings → Clear history* empties the list; the files themselves stay.
+
 **Start with Windows.** *Settings → Start with Windows* (on by default for the installed exe). CopyFerry then opens minimised
 when you sign in. Turn it off there at any time. Builds run from `bin\Debug` or `bin\Release` never turn it on by themselves.
 

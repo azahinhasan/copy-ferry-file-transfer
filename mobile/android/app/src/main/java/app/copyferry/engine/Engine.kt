@@ -1,6 +1,7 @@
 package app.copyferry.engine
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.copyferry.BuildConfig
@@ -8,6 +9,7 @@ import android.net.Uri
 import app.copyferry.engine.clipboard.ClipItem
 import app.copyferry.engine.clipboard.ClipboardSync
 import app.copyferry.engine.db.AppDb
+import app.copyferry.engine.db.HistoryEntity
 import app.copyferry.engine.db.PcEntity
 import app.copyferry.engine.net.Envelope
 import app.copyferry.engine.net.LinkState
@@ -63,11 +65,15 @@ object Engine {
     val clips: List<ClipItem> = emptyList(),
     // TransferItem is mutable and the list holds the same objects, so without this a progress-only change compares equal and StateFlow drops it.
     val seq: Long = 0,
+    /** Goes up whenever history changes, so the History screen knows to reload it. */
+    val historyVersion: Int = 0,
   )
 
   private lateinit var app: Context
   private lateinit var db: AppDb
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  /** Keep transfer history 30 days (the SPEC default). */
+  private const val HISTORY_DAYS = 30
 
   private val _state = MutableStateFlow(State(Status.UNPAIRED, emptyList(), null))
   val state: StateFlow<State> = _state
@@ -81,6 +87,7 @@ object Engine {
   lateinit var transfers: Transfers; private set
   lateinit var clipboard: ClipboardSync; private set
   private var ticker: Job? = null
+  @Volatile private var historyVersion = 0
 
   val deviceId: String by lazy {
     val prefs = app.getSharedPreferences("engine", Context.MODE_PRIVATE)
@@ -96,6 +103,12 @@ object Engine {
     db = AppDb.create(app)
     transfers = Transfers(app, scope, { connections[it] }, ::onTransfersChanged) { Notifications.received(app, it) }
     clipboard = ClipboardSync(app, ::publish)
+    scope.launch {
+      val before = System.currentTimeMillis() - HISTORY_DAYS * 86_400_000L
+      val old = db.history().older(before)
+      db.history().prune(before)
+      releaseReadAccess(old)
+    }
     scope.launch {
       db.pcs().observeAll().collect { list ->
         pcs = list
@@ -158,6 +171,57 @@ object Engine {
     return transfers.send(pc, uris)
   }
 
+  // ---- History (M-11) ----
+
+  suspend fun history(): List<HistoryEntity> = db.history().all()
+
+  suspend fun historyEntry(id: String): HistoryEntity? = db.history().get(id)
+
+  /** Retry a failed send: the same files again. Returns how many could still be read; throws NOT_CONNECTED. */
+  suspend fun retry(id: String): Int = withContext(Dispatchers.IO) {
+    val entry = db.history().get(id) ?: return@withContext 0
+    sendFiles(entry.uriList().map(Uri::parse)) // reads file details, so off the main thread
+  }
+
+  /** Removes the entry only; received files stay in Download/CopyFerry. */
+  suspend fun removeHistory(id: String) {
+    val entry = db.history().get(id)
+    db.history().delete(id)
+    releaseReadAccess(listOfNotNull(entry))
+    historyChanged()
+  }
+
+  suspend fun clearHistory() {
+    db.history().clear()
+    // Only history keeps persisted grants, so all of them can go.
+    app.contentResolver.persistedUriPermissions.forEach { release(it.uri) }
+    historyChanged()
+  }
+
+  /** Files picked in the app stay readable after restarts and reboots, so Retry still works. Share-sheet files can't be kept. */
+  fun keepReadAccess(uri: Uri) {
+    try { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    catch (e: SecurityException) { } // not persistable (e.g. shared from another app)
+  }
+
+  /** Gives back the read access of removed sent entries, unless another entry (a retry) still uses the file. */
+  private suspend fun releaseReadAccess(removed: List<HistoryEntity>) {
+    val gone = removed.filter { it.outgoing }.flatMap { it.uriList() }.toSet()
+    if (gone.isEmpty()) return
+    val still = db.history().all().flatMap { it.uriList() }.toSet()
+    (gone - still).forEach { release(Uri.parse(it)) }
+  }
+
+  private fun release(uri: Uri) {
+    try { app.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    catch (e: SecurityException) { }
+  }
+
+  private fun historyChanged() {
+    historyVersion++
+    publish()
+  }
+
   /** SENT, NOT_CONNECTED or NOTHING_TO_SEND. Offline items are never queued (SPEC section 10). */
   fun sendText(text: String?): String {
     val c = target() ?: return "NOT_CONNECTED"
@@ -166,6 +230,14 @@ object Engine {
   }
 
   private fun onTransfersChanged() {
+    val finished = transfers.takeFinished()
+    if (finished.isNotEmpty()) scope.launch {
+      finished.forEach { t ->
+        db.history().upsert(HistoryEntity(t.id, t.pcId, !t.incoming, t.state, t.name, t.fileCount, t.total, t.error,
+          System.currentTimeMillis(), t.uris.joinToString("\n"), t.savedMime))
+      }
+      historyChanged()
+    }
     publish()
     // While anything moves, refresh progress at most 4 times a second (SPEC section 9).
     if (transfers.anyActive() && ticker?.isActive != true) {
@@ -275,7 +347,7 @@ object Engine {
       status != Status.CONNECTED && certChanged.values.any { it } -> "CERT_CHANGED"
       else -> null
     }
-    _state.value = State(status, list, error, transfers.all(), clipboard.all(), _state.value.seq + 1)
+    _state.value = State(status, list, error, transfers.all(), clipboard.all(), _state.value.seq + 1, historyVersion)
   }
 
   /** Android 17 (API 37) gates LAN access behind a runtime permission (SPEC section 11). */

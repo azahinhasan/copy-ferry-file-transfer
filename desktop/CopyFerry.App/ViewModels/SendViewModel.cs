@@ -68,12 +68,18 @@ public sealed partial class SendViewModel : PageViewModel
     }
 
     /// <summary>Files or folders from the picker or a drop (UC-05). No confirmation step.</summary>
-    public void Send(IEnumerable<string> paths)
+    public void Send(IEnumerable<string> paths) => Start(id => _s.Transfers.CreateOutgoing(id, paths));
+
+    /// <summary>History's Send again and Retry: the same files under the same names. False when nothing could start.</summary>
+    public bool Send(IEnumerable<(string Path, string Relative)> files) => Start(id => _s.Transfers.CreateOutgoing(id, files));
+
+    bool Start(Func<string, Transfer?> create)
     {
         // shortcut: sends to the first connected phone; the device picker for 2 or more (M-07/UC-18) arrives in M7.
-        if (_s.Connected.FirstOrDefault() is not { } device) return;
-        if (_s.Transfers.CreateOutgoing(device.Id, paths) is not { } t) return;
+        if (_s.Connected.FirstOrDefault() is not { } device) return false;
+        if (create(device.Id) is not { } t) return false;
         _ = OfferAsync(t);
+        return true;
     }
 
     async Task OfferAsync(Transfer t)

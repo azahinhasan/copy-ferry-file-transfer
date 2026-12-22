@@ -87,6 +87,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
       var launcher: ActivityResultLauncher<*>? = null
       val done = { uris: List<Uri> ->
         launcher?.unregister()
+        uris.forEach(Engine::keepReadAccess)
         ConnectionService.sendFiles(activity, uris)
         promise.resolve(uris.size.toDouble())
       }
@@ -123,6 +124,59 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
     catch (e: ActivityNotFoundException) { promise.reject("NO_APP", "No app opens this file") }
   }
 
+  // ---- History (M-11) ----
+
+  override fun getHistory(promise: Promise) {
+    scope.launch {
+      val list = Arguments.createArray()
+      Engine.history().forEach { h ->
+        list.pushMap(Arguments.createMap().apply {
+          putString("id", h.id)
+          putString("name", h.name)
+          putBoolean("outgoing", h.outgoing)
+          putString("state", h.state)
+          putInt("fileCount", h.fileCount)
+          putDouble("totalBytes", h.totalBytes.toDouble())
+          putString("error", h.error.orEmpty())
+          putDouble("finishedAt", h.finishedAt.toDouble())
+        })
+      }
+      promise.resolve(list)
+    }
+  }
+
+  override fun openHistory(id: String, promise: Promise) {
+    scope.launch {
+      val h = Engine.historyEntry(id) ?: return@launch promise.reject("MISSING", "Unknown entry")
+      val uris = h.uriList().map(Uri::parse)
+      val first = uris.firstOrNull { exists(it) } ?: return@launch promise.reject("MISSING", "The file was moved or deleted")
+      try {
+        reactApplicationContext.startActivity(Notifications.openIntent(if (uris.size == 1) first else null, h.mime))
+        promise.resolve(null)
+      } catch (e: ActivityNotFoundException) { promise.reject("NO_APP", "No app opens this file") }
+    }
+  }
+
+  override fun retryTransfer(id: String, promise: Promise) {
+    scope.launch {
+      try { promise.resolve(Engine.retry(id).toDouble()) }
+      catch (e: PairingException) { promise.reject(e.code, e.message) }
+    }
+  }
+
+  override fun removeHistory(id: String, promise: Promise) {
+    scope.launch { Engine.removeHistory(id); promise.resolve(null) }
+  }
+
+  override fun clearHistory(promise: Promise) {
+    scope.launch { Engine.clearHistory(); promise.resolve(null) }
+  }
+
+  private fun exists(uri: Uri): Boolean = try {
+    reactApplicationContext.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)
+      ?.use { it.count > 0 } == true
+  } catch (e: Exception) { false }
+
   // ---- Clipboard (M-10) ----
 
   /** Called from a button press, so the app has focus and Android lets it read. Resolves SENT, NOT_CONNECTED or NOTHING_TO_SEND. */
@@ -146,6 +200,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
   private fun Engine.State.toMap(): WritableMap = Arguments.createMap().apply {
     putString("status", status)
     putString("error", error.orEmpty())
+    putInt("historyVersion", historyVersion)
     putArray("transfers", Arguments.createArray().apply {
       transfers.forEach { t ->
         pushMap(Arguments.createMap().apply {
