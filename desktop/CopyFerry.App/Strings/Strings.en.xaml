@@ -1,0 +1,52 @@
+<!-- All UI text (SPEC section 13). A translation is a copy of this file with the same keys, e.g. Strings.bn.xaml. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <sys:String x:Key="App.Name">CopyFerry</sys:String>
+    <sys:String x:Key="App.Tagline">Ferry files and clips across.</sys:String>
+
+    <sys:String x:Key="Nav.Send">Send files</sys:String>
+    <sys:String x:Key="Nav.Clipboard">Clipboard</sys:String>
+    <sys:String x:Key="Nav.History">History</sys:String>
+    <sys:String x:Key="Nav.Devices">Devices</sys:String>
+    <sys:String x:Key="Nav.Settings">Settings</sys:String>
+
+    <sys:String x:Key="Status.NoDevice">No device yet</sys:String>
+    <sys:String x:Key="Status.Waiting">Waiting for phone</sys:String>
+    <sys:String x:Key="Status.Connected">Connected</sys:String>
+    <sys:String x:Key="Status.Offline">Offline</sys:String>
+
+    <!-- D-01 / D-02 -->
+    <sys:String x:Key="Send.Title">Send to phone</sys:String>
+    <sys:String x:Key="Send.Drop">Drop files or folders here</sys:String>
+    <sys:String x:Key="Send.DropHint">Files go straight to your phone</sys:String>
+    <sys:String x:Key="Send.Button">Send files</sys:String>
+    <sys:String x:Key="Send.Recent">Recent</sys:String>
+    <sys:String x:Key="Empty.Title">Connect your phone</sys:String>
+    <sys:String x:Key="Empty.Hint">Both must be on the same Wi-Fi.</sys:String>
+    <sys:String x:Key="Empty.Pair">Pair a phone</sys:String>
+
+    <!-- D-04 / D-05 -->
+    <sys:String x:Key="Pair.Title">Scan with CopyFerry on your phone</sys:String>
+    <sys:String x:Key="Pair.ExpiresIn">Expires in {0}</sys:String>
+    <sys:String x:Key="Pair.Expired">This code has expired.</sys:String>
+    <sys:String x:Key="Pair.NewCode">New code</sys:String>
+    <sys:String x:Key="Pair.NoCamera">No camera? On the phone, type</sys:String>
+    <sys:String x:Key="Pair.NoNetwork">No network found. Connect this PC to Wi-Fi or a LAN.</sys:String>
+    <sys:String x:Key="Allow.Title">Allow {0} to connect?</sys:String>
+    <sys:String x:Key="Allow.Body">It can send and receive files and clipboard text.</sys:String>
+    <sys:String x:Key="Allow.Allow">Allow</sys:String>
+    <sys:String x:Key="Allow.Reject">Reject</sys:String>
+
+    <!-- D-09 -->
+    <sys:String x:Key="Devices.Title">Devices</sys:String>
+    <sys:String x:Key="Devices.Pair">Pair new device</sys:String>
+    <sys:String x:Key="Devices.Unpair">Unpair</sys:String>
+    <sys:String x:Key="Devices.UnpairConfirm">Unpair {0}? It will be disconnected at once and must pair again to connect.</sys:String>
+    <sys:String x:Key="Devices.PairedOn">paired {0:d}</sys:String>
+    <sys:String x:Key="Devices.Empty">No paired devices.</sys:String>
+
+    <sys:String x:Key="Common.Cancel">Cancel</sys:String>
+    <sys:String x:Key="Common.NotYet">This part of CopyFerry is not built yet.</sys:String>
+    <sys:String x:Key="Error.ServerStart">CopyFerry could not start its local server on ports {0} to {1}. Another program may be using them.</sys:String>
+</ResourceDictionary>

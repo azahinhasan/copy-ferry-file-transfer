@@ -1,0 +1,1 @@
+{"type":"transfer.offer","id":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","ts":1766400000000,"data":{"transferId":"3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f","files":[{"fileId":"f1","relativePath":"photos/beach.jpg","size":2457600,"mime":"image/jpeg"},{"fileId":"f2","relativePath":"report.pdf","size":0,"mime":"application/pdf"}]}}

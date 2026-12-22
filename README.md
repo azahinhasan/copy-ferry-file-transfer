@@ -41,7 +41,7 @@ npm run dev
 ```bash
 npm run desktop
 # or without npm:
-dotnet run --project desktop/CopyFerry.Desktop
+dotnet run --project desktop/CopyFerry.App
 ```
 
 **Mobile only:**
@@ -60,5 +60,6 @@ in its own terminal if you need them.
 
 ```bash
 dotnet build desktop/CopyFerry.slnx   # desktop
+dotnet test desktop/CopyFerry.slnx    # desktop tests
 cd mobile && npx tsc --noEmit         # mobile type check
 ```

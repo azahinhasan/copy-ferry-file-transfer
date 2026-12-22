@@ -1,3 +1,6 @@
 <Solution>
-  <Project Path="CopyFerry.Desktop/CopyFerry.Desktop.csproj" />
+  <Project Path="CopyFerry.App/CopyFerry.App.csproj" />
+  <Project Path="CopyFerry.Core/CopyFerry.Core.csproj" />
+  <Project Path="CopyFerry.Server/CopyFerry.Server.csproj" />
+  <Project Path="CopyFerry.Tests/CopyFerry.Tests.csproj" />
 </Solution>
