@@ -90,6 +90,28 @@ Any build can also pair **by address**, with no camera: on the PC click *Pair a 
 address shown under the QR code (on an emulator use `10.0.2.2`, plus `:port` if the PC shows one) and tap *Connect*.
 Both screens show the same 6-digit code; tap *Yes, pair* on the phone and *Allow* on the PC.
 
+## Using it
+
+Once the phone shows **Connected**:
+
+**Files, phone to PC.** On the phone tap *Send files* (any file) or *Photos*, *Videos*, *Documents* or *Audio* to open a
+picker for just that kind. You can also share from any app: Share → *Send to PC*. Files land in `Downloads\CopyFerry` on the PC.
+
+**Files, PC to phone.** Drop files or folders anywhere on the *Send files* page. Or click *Send files*, *Photos*, *Videos*,
+*Documents*, *Music and audio* or *Folder*. Folders keep their structure. Files land in `Download/CopyFerry` on the phone,
+with a notification you can tap to open.
+
+Both sides show progress, speed and time left, with *Cancel*, and *Open* or *Show in folder* when done.
+Each file is checked with SHA-256 before it is kept.
+
+**Clipboard.** Text you copy on the PC appears on the phone's clipboard automatically. Android does not let apps read the
+clipboard in the background, so from the phone send it yourself: *Send clipboard* on the home screen or in the notification,
+Share → *Send to PC*, or *Send to PC* in the menu that appears when you select text. Both apps keep a list of the last day's clips
+(*Clipboard* on the PC; *Settings → Clipboard* on the phone). The PC can pause sync.
+
+**Start with Windows.** *Settings → Start with Windows* (on by default for the installed exe). CopyFerry then opens minimised
+when you sign in. Turn it off there at any time. Builds run from `bin\Debug` or `bin\Release` never turn it on by themselves.
+
 ## Tests and builds
 
 ```bash

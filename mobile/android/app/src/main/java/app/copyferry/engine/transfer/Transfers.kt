@@ -1,0 +1,345 @@
+package app.copyferry.engine.transfer
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import app.copyferry.engine.net.Envelope
+import app.copyferry.engine.net.MessageTypes
+import app.copyferry.engine.net.PcConnection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+
+/** One transfer as the UI shows it (M-05 Recent, M-08). */
+class TransferItem(
+  val id: String,
+  val pcId: String,
+  val incoming: Boolean,
+  val name: String,
+  val fileCount: Int,
+  val total: Long,
+) {
+  val done = AtomicLong()
+  @Volatile var state = "waiting" // waiting | transferring | done | failed | cancelled
+  @Volatile var error: String? = null
+  /** Received: what Open shows (the single file). */
+  @Volatile var savedUri: Uri? = null
+  @Volatile var savedMime: String? = null
+  val createdAt = System.currentTimeMillis()
+  val active get() = state == "waiting" || state == "transferring"
+
+  // Speed for "24 MB/s · 8 s left", smoothed over the publish ticks.
+  @Volatile var speed = 0.0
+  private var lastBytes = 0L
+  private var lastAt = createdAt
+  fun sampleSpeed(now: Long) {
+    if (now - lastAt < 500) return
+    val instant = (done.get() - lastBytes) * 1000.0 / (now - lastAt)
+    speed = if (speed == 0.0) instant else speed * 0.7 + instant * 0.3
+    lastBytes = done.get(); lastAt = now
+  }
+
+  internal var job: Job? = null
+  @Volatile internal var call: Call? = null
+}
+
+/** Picked or shared content, ready to offer. */
+private class Source(val uri: Uri, val name: String, val size: Long, val mime: String)
+
+/**
+ * Files both ways (SPEC sections 8 and 9, docs/PROTOCOL.md). Streams with 256 KB buffers, hashes while it goes,
+ * and lets the PC compare SHA-256 before anything counts as done. Received files go to Download/CopyFerry
+ * through MediaStore, so no storage permission is needed (SPEC section 11).
+ */
+class Transfers(
+  private val context: Context,
+  private val scope: CoroutineScope,
+  private val connection: (String) -> PcConnection?,
+  private val changed: () -> Unit,
+  private val received: (TransferItem) -> Unit,
+) {
+  companion object {
+    const val BUFFER = 256 * 1024
+    private const val SPACE_MARGIN = 64L * 1024 * 1024
+    private val JSON = "application/json".toMediaType()
+    private val BYTES = "application/octet-stream".toMediaType()
+  }
+
+  private val items = ConcurrentHashMap<String, TransferItem>()
+  private val slots = Semaphore(2) // two transfers at once (SPEC section 9)
+
+  fun all(): List<TransferItem> = items.values.sortedByDescending { it.createdAt }.take(50)
+  fun anyActive() = items.values.any { it.active }
+
+  // ---- Phone to PC ----
+
+  /** Offers and uploads [uris] (picker, share sheet). Returns how many files were taken. */
+  fun send(pcId: String, uris: List<Uri>): Int {
+    val sources = uris.mapNotNull { describe(it) }
+    if (sources.isEmpty()) return 0
+    val first = sources[0].name
+    val item = TransferItem(UUID.randomUUID().toString(), pcId, false, first, sources.size, sources.sumOf { it.size })
+    items[item.id] = item
+    item.job = scope.launch { slots.withPermit { upload(item, sources) } }
+    changed()
+    return sources.size
+  }
+
+  private suspend fun upload(item: TransferItem, sources: List<Source>) {
+    val c = connection(item.pcId) ?: return fail(item, "CONNECTION_LOST")
+    try {
+      val files = JSONArray()
+      sources.forEachIndexed { i, s ->
+        files.put(JSONObject().put("fileId", "f${i + 1}").put("relativePath", s.name).put("size", s.size).put("mime", s.mime))
+      }
+      post(c, "/v1/transfers", JSONObject().put("transferId", item.id).put("files", files))
+      item.state = "transferring"; changed()
+
+      val hashes = JSONArray()
+      sources.forEachIndexed { i, s ->
+        currentCoroutineContext().ensureActive()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val body = object : RequestBody() {
+          override fun contentType() = BYTES
+          override fun contentLength() = s.size
+          override fun isOneShot() = true
+          override fun writeTo(sink: BufferedSink) {
+            val input = context.contentResolver.openInputStream(s.uri) ?: throw SourceGone()
+            input.use { copy(it, s.size, digest, item) { buf, n -> sink.write(buf, 0, n) } }
+          }
+        }
+        val req = (c.request("/v1/transfers/${item.id}/files/f${i + 1}") ?: throw Lost()).put(body).build()
+        execute(c, item, req).close()
+        hashes.put(JSONObject().put("fileId", "f${i + 1}").put("sha256", hex(digest.digest())))
+      }
+      post(c, "/v1/transfers/${item.id}/complete", JSONObject().put("files", hashes))
+      item.state = "done"; changed()
+    } catch (e: Throwable) {
+      end(item, e)
+    }
+  }
+
+  // ---- PC to phone ----
+
+  /** <c>transfer.offer</c>: accept (autoAccept: Always) and download each file in order. */
+  fun onOffer(pcId: String, data: JSONObject) {
+    val id = data.optString("transferId")
+    val arr = data.optJSONArray("files") ?: return
+    if (id.isEmpty() || items.containsKey(id) || arr.length() == 0) return
+    val files = (0 until arr.length()).map { arr.getJSONObject(it) }
+    val total = files.sumOf { it.optLong("size") }
+    val first = files[0].optString("relativePath").substringAfterLast('/')
+    val name = if (files.size == 1) first else files[0].optString("relativePath").substringBefore('/')
+    val item = TransferItem(id, pcId, true, name, files.size, total)
+    items[id] = item
+    changed()
+    if (StatFs(Environment.getExternalStorageDirectory().path).availableBytes < total + SPACE_MARGIN) {
+      item.state = "failed"; item.error = "DISK_FULL"; changed()
+      connection(pcId)?.send(Envelope.create(MessageTypes.TRANSFER_REJECT, JSONObject().put("transferId", id).put("code", "DISK_FULL")))
+      return
+    }
+    item.job = scope.launch { slots.withPermit { download(item, files) } }
+  }
+
+  private suspend fun download(item: TransferItem, files: List<JSONObject>) {
+    val c = connection(item.pcId) ?: return fail(item, "CONNECTION_LOST")
+    val resolver = context.contentResolver
+    val saved = mutableListOf<Uri>()
+    try {
+      item.state = "transferring"; changed()
+      val hashes = JSONArray()
+      for (f in files) {
+        currentCoroutineContext().ensureActive()
+        val fileId = f.getString("fileId")
+        val size = f.optLong("size")
+        val (dir, name) = FileNames.split(f.optString("relativePath"))
+        val mime = f.optString("mime").ifBlank { null } ?: mimeOf(name)
+        val values = ContentValues().apply {
+          put(MediaStore.Downloads.DISPLAY_NAME, name)
+          put(MediaStore.Downloads.MIME_TYPE, mime)
+          put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/CopyFerry$dir")
+          put(MediaStore.Downloads.IS_PENDING, 1) // hidden from other apps until verified
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw Unwritable()
+        saved += uri
+        val digest = MessageDigest.getInstance("SHA-256")
+        val req = (c.request("/v1/transfers/${item.id}/files/$fileId") ?: throw Lost()).get().build()
+        execute(c, item, req).use { res ->
+          val out = resolver.openOutputStream(uri) ?: throw Unwritable()
+          out.use { o -> copy(res.body!!.byteStream(), size, digest, item) { buf, n -> o.write(buf, 0, n) } }
+        }
+        hashes.put(JSONObject().put("fileId", fileId).put("sha256", hex(digest.digest())))
+        if (files.size == 1) { item.savedUri = uri; item.savedMime = mime }
+      }
+      post(c, "/v1/transfers/${item.id}/complete", JSONObject().put("files", hashes))
+      val visible = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+      saved.forEach { resolver.update(it, visible, null, null) }
+      item.state = "done"; changed()
+      received(item)
+    } catch (e: Throwable) {
+      saved.forEach { runCatching { resolver.delete(it, null, null) } } // nothing half-written stays (UC-12)
+      end(item, e)
+    }
+  }
+
+  // ---- Both ----
+
+  /** The user tapped Cancel (UC-12): stop, clean up, tell the PC. */
+  fun cancel(id: String) {
+    val item = items[id]?.takeIf { it.active } ?: return
+    item.state = "cancelled"
+    item.call?.cancel()
+    item.job?.cancel()
+    connection(item.pcId)?.send(Envelope.create(MessageTypes.TRANSFER_CANCEL, JSONObject().put("transferId", id)))
+    changed()
+  }
+
+  /** The PC sent <c>transfer.cancel</c> or <c>transfer.failed</c>. */
+  fun onRemoteEnd(type: String, data: JSONObject) {
+    val item = items[data.optString("transferId")]?.takeIf { it.active } ?: return
+    if (type == MessageTypes.TRANSFER_CANCEL) item.state = "cancelled"
+    else { item.state = "failed"; item.error = data.optString("code").ifBlank { "FAILED" } }
+    item.call?.cancel()
+    item.job?.cancel()
+    changed()
+  }
+
+  /** The PC went away: nothing in flight can finish (resume arrives in M6). */
+  fun onOffline(pcId: String) {
+    items.values.filter { it.pcId == pcId && it.active }.forEach {
+      it.state = "failed"; it.error = "CONNECTION_LOST"; it.call?.cancel(); it.job?.cancel()
+    }
+    changed()
+  }
+
+  fun clearFinished() {
+    items.values.filter { !it.active }.forEach { items.remove(it.id) }
+    changed()
+  }
+
+  fun find(id: String) = items[id]
+
+  private fun end(item: TransferItem, e: Throwable) {
+    if (!item.active) return // already cancelled or failed by a message; keep that reason
+    val code = when (e) {
+      is ApiError -> e.code
+      is SourceGone -> "SOURCE_MISSING"
+      is Unwritable -> "FOLDER_NOT_WRITABLE"
+      is kotlinx.coroutines.CancellationException -> "CANCELLED"
+      else -> "CONNECTION_LOST"
+    }
+    if (code == "CANCELLED") item.state = "cancelled" else { item.state = "failed"; item.error = code }
+    if (code != "CONNECTION_LOST" && code != "CANCELLED") {
+      connection(item.pcId)?.send(Envelope.create(MessageTypes.TRANSFER_FAILED, JSONObject().put("transferId", item.id).put("code", code)))
+    }
+    changed()
+  }
+
+  private fun fail(item: TransferItem, code: String) {
+    item.state = "failed"; item.error = code; changed()
+  }
+
+  private inline fun copy(input: InputStream, size: Long, digest: MessageDigest, item: TransferItem, write: (ByteArray, Int) -> Unit) {
+    val buf = ByteArray(BUFFER)
+    var total = 0L
+    while (true) {
+      val n = input.read(buf)
+      if (n < 0) break
+      total += n
+      if (total > size) throw IOException("SIZE_MISMATCH")
+      digest.update(buf, 0, n)
+      write(buf, n)
+      item.done.addAndGet(n.toLong())
+    }
+    if (total != size) throw IOException("SIZE_MISMATCH")
+  }
+
+  private fun execute(c: PcConnection, item: TransferItem, req: Request): okhttp3.Response {
+    val call = c.http.newCall(req)
+    item.call = call
+    if (!item.active) call.cancel()
+    val res = call.execute()
+    if (!res.isSuccessful) {
+      val code = runCatching { JSONObject(res.body?.string().orEmpty()).getString("code") }.getOrDefault("FAILED")
+      res.close()
+      throw ApiError(code)
+    }
+    return res
+  }
+
+  private fun post(c: PcConnection, path: String, body: JSONObject) {
+    val req = (c.request(path) ?: throw Lost()).post(body.toString().toRequestBody(JSON)).build()
+    val res = c.http.newCall(req).execute()
+    res.use {
+      if (!it.isSuccessful) throw ApiError(runCatching { JSONObject(it.body?.string().orEmpty()).getString("code") }.getOrDefault("FAILED"))
+    }
+  }
+
+  private fun describe(uri: Uri): Source? = try {
+    val r = context.contentResolver
+    var name: String? = null
+    var size = -1L
+    r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cur ->
+      if (cur.moveToFirst()) {
+        name = cur.getString(0)
+        if (!cur.isNull(1)) size = cur.getLong(1)
+      }
+    }
+    if (size < 0) size = r.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+    if (size < 0) size = r.openInputStream(uri)?.use { s -> var n = 0L; val b = ByteArray(BUFFER); while (true) { val k = s.read(b); if (k < 0) break; n += k }; n } ?: -1
+    val safeName = FileNames.split(name ?: uri.lastPathSegment ?: "file").second
+    if (size < 0) null else Source(uri, safeName, size, r.getType(uri) ?: mimeOf(safeName))
+  } catch (e: Exception) {
+    null // revoked, deleted or unreadable: skip it
+  }
+
+  private fun mimeOf(name: String) =
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+
+  private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+  private class ApiError(val code: String) : IOException(code)
+  private class SourceGone : IOException()
+  private class Unwritable : IOException()
+  private class Lost : IOException()
+}
+
+/** Safe names for MediaStore (SPEC section 7): no "..", no control characters, folders kept. */
+object FileNames {
+  private val INVALID = Regex("[\\u0000-\\u001f<>:\"|?*\\\\]")
+
+  /** "photos/beach.jpg" to ("/photos", "beach.jpg"). The folder part is relative to Download/CopyFerry. */
+  fun split(relativePath: String): Pair<String, String> {
+    val parts = relativePath.split('/', '\\')
+      .map { it.replace(INVALID, "").trim().trimEnd('.', ' ') }
+      .filter { it.isNotEmpty() && it != "." && it != ".." }
+      .takeLast(16)
+      .map { if (it.length > 120) it.take(100) + it.substringAfterLast('.', "").take(20).let { e -> if (e.isEmpty()) "" else ".$e" } else it }
+    if (parts.isEmpty()) return "" to "file"
+    val dir = parts.dropLast(1).joinToString("") { "/$it" }
+    return dir to parts.last()
+  }
+}

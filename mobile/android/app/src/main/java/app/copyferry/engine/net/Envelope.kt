@@ -30,4 +30,10 @@ object MessageTypes {
   const val PING = "ping"
   const val PONG = "pong"
   const val DEVICE_UNPAIR = "device.unpair"
+  const val CLIPBOARD_PUSH = "clipboard.push"
+  const val TRANSFER_OFFER = "transfer.offer"
+  const val TRANSFER_REJECT = "transfer.reject"
+  const val TRANSFER_CANCEL = "transfer.cancel"
+  const val TRANSFER_DONE = "transfer.done"
+  const val TRANSFER_FAILED = "transfer.failed"
 }

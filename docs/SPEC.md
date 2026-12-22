@@ -267,6 +267,8 @@ Turning off clipboard sync stops both directions for that device. Turning histor
 | M7 | All settings, history, devices, mDNS (manual pairing was built early, with M1) | Remaining use cases |
 | M8 | Accessibility, installer, signed APK, README | Full test pass |
 
+Built ahead of order: M2, M3 and M5, plus parts of M4 (share sheet, Send to PC text action, folders), M6 (cancel, verify, error codes; not resume) and M7 (Start with Windows).
+
 Until M7, the phone connects with the addresses in the QR code.
 
 ## 19. Testing

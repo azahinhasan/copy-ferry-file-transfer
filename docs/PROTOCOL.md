@@ -85,3 +85,69 @@ Close reasons the PC uses:
 | 1000 | `UNPAIRED` | PC removed this device (sent after `device.unpair`). Delete the secret. Do not reconnect. |
 
 A phone that sends `device.unpair` is removed from the PC at once and the connection closes.
+
+## File transfers
+
+All transfer endpoints need the authentication headers. A device sees only its own transfers (`404 NOT_FOUND` otherwise).
+Every file is checked end to end with SHA-256; a file is only kept once the hashes match.
+
+### Phone to PC
+
+1. `POST /v1/transfers` `{"transferId":"<uuid>","files":[{"fileId":"f1","relativePath":"Camera/IMG_1.jpg","size":123,"mime":"image/jpeg"}]}`
+   - `200 {"state":"accepted"}`. `507 DISK_FULL` when the save folder lacks the total size plus 64 MB,
+     `507 FOLDER_NOT_WRITABLE` when it cannot be written, `400 BAD_OFFER` for an empty, malformed or repeated offer.
+2. `PUT /v1/transfers/{id}/files/{fileId}` with the raw bytes as the body (`Content-Length` = `size`).
+   `204` when stored. The PC writes to `<name>.<id8>.part` and hashes as it reads. A body longer or shorter than `size` fails
+   the transfer with `SIZE_MISMATCH`; on any failure mid-stream the PC aborts the connection.
+3. `POST /v1/transfers/{id}/complete` `{"files":[{"fileId":"f1","sha256":"<hex>"}]}`.
+   The PC compares each hash with its own, then moves the part file to its final name (`200 {"state":"done"}`).
+   `409 HASH_MISMATCH` deletes the part file.
+
+`relativePath` is cleaned on the PC: `..`, `.`, invalid characters and reserved names are removed. The result always stays inside
+the save folder (`Downloads\CopyFerry`). A name that already exists gets ` (1)`, ` (2)`… ("keep both").
+
+### PC to phone
+
+1. The PC sends `transfer.offer` over the WebSocket: `{"transferId":"<uuid>","files":[...same shape as above...]}`.
+2. The phone checks its free space. When short it sends `transfer.reject {"transferId","code":"DISK_FULL"}`.
+3. Otherwise, for each file, `GET /v1/transfers/{id}/files/{fileId}`. This streams the file with `Content-Length`.
+   The PC hashes what it sends. The phone saves to `Download/CopyFerry/<relativePath>` through MediaStore (pending until done).
+4. The phone posts `POST /v1/transfers/{id}/complete` with its hashes. The PC answers `200` when they match the hashes it sent,
+   `409 HASH_MISMATCH` otherwise. The phone deletes the file on any failure.
+
+No resume yet: a broken transfer fails and is sent again from the start (range requests are milestone M6).
+
+### Ending a transfer early
+
+Either side may send over the WebSocket:
+
+| Message | Data | Meaning |
+|---|---|---|
+| `transfer.cancel` | `{"transferId"}` | The user cancelled. Stop and delete partial files. |
+| `transfer.failed` | `{"transferId","code"}` | This side hit an error (`code` from the table below). |
+| `transfer.reject` | `{"transferId","code"}` | The phone refused an offer (e.g. `DISK_FULL`). |
+
+When the WebSocket drops, both sides fail active transfers with `CONNECTION_LOST`.
+
+| Code | Meaning |
+|---|---|
+| `DISK_FULL` | Not enough free space on the receiver |
+| `FOLDER_NOT_WRITABLE` | The save folder cannot be written |
+| `CONNECTION_LOST` | The link dropped mid-transfer |
+| `HASH_MISMATCH`, `SIZE_MISMATCH` | The received bytes differ from what was sent |
+| `SOURCE_MISSING`, `SOURCE_CHANGED` | The sender's file vanished or changed while sending |
+| `BAD_OFFER`, `NOT_FOUND` | Malformed offer; unknown transfer or file |
+| `CANCELLED` | Cancelled by a user |
+
+## Clipboard
+
+`clipboard.push` `{"text":"...","hash":"<hex SHA-256 of the UTF-8 text>","origin":"pc"|"phone"}`, either way over the WebSocket.
+
+- Text only, at most 1 MB of UTF-8. Larger text is not sent.
+- The receiver puts the text on its clipboard. It remembers the hash so that its own clipboard listener does not send it back.
+- The PC sends every copy automatically unless sync is paused. It skips content that apps mark as private
+  (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` = 0, `Clipboard Viewer Ignore`).
+- Android does not let background apps read the clipboard, so the phone sends only on a user action:
+  *Send clipboard* (app or notification), Share → CopyFerry, or *Send to PC* in the text-selection menu.
+  It skips clips marked `EXTRA_IS_SENSITIVE`.
+- While sync is paused on the PC, it neither sends nor applies clips (a manual *Send current clipboard* still goes).

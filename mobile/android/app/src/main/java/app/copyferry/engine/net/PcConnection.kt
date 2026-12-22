@@ -49,6 +49,18 @@ class PcConnection(
   }
 
   private val client = Pinning.client(fp)
+  /** Same pin, for file transfers: no read timeout cut short by a slow disk on either side. */
+  val http: okhttp3.OkHttpClient = client.newBuilder().readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+    .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+  @Volatile private var address: String? = null
+
+  /** An authenticated request to the PC at the address that works now, or null while not connected. */
+  fun request(path: String): Request.Builder? {
+    val a = address ?: return null
+    return Request.Builder().url("https://${PairingClient.hostForUrl(a)}:$port$path")
+      .header("X-Device-Id", hello().getString("deviceId"))
+      .header("Authorization", "Bearer $secret")
+  }
   private val kick = Channel<Unit>(Channel.CONFLATED)
   private var job: Job? = null
   @Volatile private var socket: WebSocket? = null
@@ -164,6 +176,7 @@ class PcConnection(
     }
 
     socket = ws
+    this@PcConnection.address = address
     onOpen()
     listener.onConnected(pcId, address)
     listener.onState(pcId, LinkState.CONNECTED, false)
@@ -181,6 +194,7 @@ class PcConnection(
     } finally {
       pinger.cancel()
       socket = null
+      this@PcConnection.address = null
       // close, not cancel: messages already queued (device.unpair) go out first. Dead sockets were cancelled above.
       ws.close(1000, null)
     }

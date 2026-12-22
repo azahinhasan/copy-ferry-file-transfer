@@ -7,6 +7,7 @@ import app.copyferry.engine.net.Pinning
 import app.copyferry.engine.pairing.ManualAddress
 import app.copyferry.engine.pairing.PairingCode
 import app.copyferry.engine.pairing.QrPayload
+import app.copyferry.engine.transfer.FileNames
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +46,16 @@ class EngineLogicTest {
     assertNull(ManualAddress.parse("192.168.0.10:80"))
     assertNull(ManualAddress.parse("192.168.0.10:abc"))
     assertNull(ManualAddress.parse("evil.com/path"))
+  }
+
+  @Test fun received_names_stay_inside_download_copyferry() {
+    assertEquals("" to "beach.jpg", FileNames.split("beach.jpg"))
+    assertEquals("/photos/2025" to "beach.jpg", FileNames.split("photos/2025/beach.jpg"))
+    assertEquals("/etc" to "passwd", FileNames.split("../../etc/passwd"))
+    assertEquals("/C/Windows" to "a.txt", FileNames.split("C:\\Windows\\a.txt"))
+    assertEquals("" to "what.txt", FileNames.split("what?.txt"))
+    assertEquals("" to "file", FileNames.split("../.."))
+    assertEquals("/ছবি" to "সমুদ্র.jpg", FileNames.split("ছবি/সমুদ্র.jpg"))
   }
 
   @Test fun hello_fixture_has_protocol_1() {

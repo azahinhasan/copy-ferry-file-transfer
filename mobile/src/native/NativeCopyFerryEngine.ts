@@ -11,12 +11,42 @@ export type PcState = {
   lastSeenAt: number;
 };
 
+export type TransferState = {
+  id: string;
+  /** One file name, or the first folder name for several files. */
+  name: string;
+  incoming: boolean;
+  fileCount: number;
+  /** waiting | transferring | done | failed | cancelled */
+  state: string;
+  done: number;
+  total: number;
+  /** Bytes per second, smoothed; 0 before the first sample. */
+  speed: number;
+  /** Error code when failed, else empty. */
+  error: string;
+  canOpen: boolean;
+};
+
+export type ClipState = {
+  id: string;
+  /** Preview, cut at 2000 characters; copyClip copies the full text. */
+  text: string;
+  fromPc: boolean;
+  /** Unix ms. */
+  at: number;
+};
+
 export type EngineState = {
   /** unpaired | connecting | connected | offline (SPEC section 6) */
   status: string;
   pcs: PcState[];
   /** LOCAL_NETWORK_DENIED | CERT_CHANGED | UPDATE_REQUIRED | UNPAIRED_BY_PC | PAIR_AGAIN, or empty. */
   error: string;
+  /** Newest first, at most 50. */
+  transfers: TransferState[];
+  /** Newest first, kept 1 day. */
+  clips: ClipState[];
 };
 
 export interface Spec extends TurboModule {
@@ -28,6 +58,16 @@ export interface Spec extends TurboModule {
   /** true when the codes match: waits for Allow and resolves with the PC name. false cancels and resolves with "". */
   confirmManualPair(accept: boolean): Promise<string>;
   unpair(pcId: string): Promise<void>;
+  /** Opens the system picker: any | photos | videos | media | documents | audio. Sends at once; resolves with the file count. */
+  pickAndSend(kind: string): Promise<number>;
+  cancelTransfer(id: string): void;
+  clearFinished(): void;
+  /** Opens a received file (or the Downloads list for several). */
+  openTransfer(id: string): Promise<void>;
+  /** Reads this phone's clipboard (the app has focus) and sends it. Resolves SENT, NOT_CONNECTED or NOTHING_TO_SEND. */
+  sendClipboard(): Promise<string>;
+  copyClip(id: string): void;
+  deleteClip(id: string): void;
   /** Retry now; also re-checks permissions. */
   reconnect(): void;
   readonly onStateChanged: CodegenTypes.EventEmitter<EngineState>;

@@ -33,6 +33,32 @@
         </intent-filter>
       </activity>
 
+      <!-- Share sheet, "Send to PC" in the text selection menu, and the notification's Send clipboard (SPEC section 10, 11). -->
+      <activity
+        android:name=".SendActivity"
+        android:label="@string/send_to_pc"
+        android:theme="@style/Theme.CopyFerry.Invisible"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:taskAffinity=""
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.SEND" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="*/*" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.SEND_MULTIPLE" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="*/*" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="text/plain" />
+        </intent-filter>
+      </activity>
+
       <service
         android:name=".engine.service.ConnectionService"
         android:foregroundServiceType="connectedDevice"

@@ -1,6 +1,14 @@
 package app.copyferry.engine
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import app.copyferry.engine.pairing.PairingException
+import app.copyferry.engine.service.ConnectionService
+import app.copyferry.engine.service.Notifications
 import app.copyferry.engine.spec.NativeCopyFerryEngineSpec
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.Arguments
@@ -66,6 +74,66 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
     }
   }
 
+  // ---- Files (M-05: Send files and the Photos, Videos, Documents, Audio shortcuts) ----
+
+  private var pickCount = 0
+
+  /** Opens the system picker for [kind] and sends what the user picks at once. Resolves with the file count (0 if cancelled). */
+  override fun pickAndSend(kind: String, promise: Promise) {
+    val activity = reactApplicationContext.currentActivity as? ComponentActivity ?: return promise.reject("NO_ACTIVITY", "App is not in front")
+    if (Engine.state.value.status != Engine.Status.CONNECTED) return promise.reject("NOT_CONNECTED", "Not connected")
+    activity.runOnUiThread {
+      val key = "copyferry-pick-${pickCount++}"
+      var launcher: ActivityResultLauncher<*>? = null
+      val done = { uris: List<Uri> ->
+        launcher?.unregister()
+        ConnectionService.sendFiles(activity, uris)
+        promise.resolve(uris.size.toDouble())
+      }
+      val registry = activity.activityResultRegistry
+      val media = when (kind) {
+        "photos" -> ActivityResultContracts.PickVisualMedia.ImageOnly
+        "videos" -> ActivityResultContracts.PickVisualMedia.VideoOnly
+        "media" -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
+        else -> null
+      }
+      try {
+        if (media != null) {
+          // The Android photo picker: no storage permission, falls back to the document picker on older phones.
+          registry.register(key, ActivityResultContracts.PickMultipleVisualMedia()) { done(it) }
+            .also { launcher = it }.launch(PickVisualMediaRequest(media))
+        } else {
+          registry.register(key, ActivityResultContracts.OpenMultipleDocuments()) { done(it) }
+            .also { launcher = it }.launch(MIMES[kind] ?: arrayOf("*/*"))
+        }
+      } catch (e: ActivityNotFoundException) {
+        launcher?.unregister()
+        promise.reject("NO_PICKER", "No file picker")
+      }
+    }
+  }
+
+  override fun cancelTransfer(id: String) = Engine.transfers.cancel(id)
+
+  override fun clearFinished() = Engine.transfers.clearFinished()
+
+  override fun openTransfer(id: String, promise: Promise) {
+    val item = Engine.transfers.find(id) ?: return promise.reject("NOT_FOUND", "Unknown transfer")
+    try { reactApplicationContext.startActivity(Notifications.openIntent(item)); promise.resolve(null) }
+    catch (e: ActivityNotFoundException) { promise.reject("NO_APP", "No app opens this file") }
+  }
+
+  // ---- Clipboard (M-10) ----
+
+  /** Called from a button press, so the app has focus and Android lets it read. Resolves SENT, NOT_CONNECTED or NOTHING_TO_SEND. */
+  override fun sendClipboard(promise: Promise) {
+    promise.resolve(Engine.sendText(Engine.clipboard.read()))
+  }
+
+  override fun copyClip(id: String) = Engine.clipboard.copy(id)
+
+  override fun deleteClip(id: String) = Engine.clipboard.delete(id)
+
   override fun unpair(pcId: String, promise: Promise) {
     scope.launch { Engine.unpair(pcId); promise.resolve(null) }
   }
@@ -78,6 +146,32 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
   private fun Engine.State.toMap(): WritableMap = Arguments.createMap().apply {
     putString("status", status)
     putString("error", error.orEmpty())
+    putArray("transfers", Arguments.createArray().apply {
+      transfers.forEach { t ->
+        pushMap(Arguments.createMap().apply {
+          putString("id", t.id)
+          putString("name", t.name)
+          putBoolean("incoming", t.incoming)
+          putInt("fileCount", t.fileCount)
+          putString("state", t.state)
+          putDouble("done", t.done.get().toDouble())
+          putDouble("total", t.total.toDouble())
+          putDouble("speed", t.speed)
+          putString("error", t.error.orEmpty())
+          putBoolean("canOpen", t.incoming && t.state == "done")
+        })
+      }
+    })
+    putArray("clips", Arguments.createArray().apply {
+      clips.forEach { c ->
+        pushMap(Arguments.createMap().apply {
+          putString("id", c.id)
+          putString("text", if (c.text.length > 2000) c.text.take(2000) + "…" else c.text) // Copy uses the full text
+          putBoolean("fromPc", c.fromPc)
+          putDouble("at", c.at.toDouble())
+        })
+      }
+    })
     putArray("pcs", Arguments.createArray().apply {
       pcs.forEach { pc ->
         pushMap(Arguments.createMap().apply {
@@ -92,6 +186,19 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
 
   companion object {
     const val NAME = "CopyFerryEngine"
+
+    private val MIMES = mapOf(
+      "documents" to arrayOf(
+        "application/pdf", "text/*", "application/rtf", "application/epub+zip",
+        "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+      ),
+      "audio" to arrayOf("audio/*"),
+      "any" to arrayOf("*/*"),
+    )
   }
 }
 

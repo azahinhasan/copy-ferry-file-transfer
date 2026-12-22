@@ -16,7 +16,10 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import android.content.ClipData
+import android.net.Uri
 import app.copyferry.MainActivity
+import app.copyferry.SendActivity
 import app.copyferry.R
 import app.copyferry.engine.Engine
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +55,15 @@ class ConnectionService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (intent?.action == ACTION_DISCONNECT) stopSelf()
+    when (intent?.action) {
+      ACTION_DISCONNECT -> stopSelf()
+      // Picked or shared files arrive here with their read grant, so the upload outlives the activity (SPEC section 11).
+      ACTION_SEND_FILES -> {
+        val clip = intent.clipData
+        val uris = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip!!.getItemAt(it).uri }
+        try { Engine.sendFiles(uris) } catch (_: app.copyferry.engine.pairing.PairingException) { }
+      }
+    }
     return START_STICKY
   }
 
@@ -74,11 +85,23 @@ class ConnectionService : Service() {
     }
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val sendClip = PendingIntent.getActivity(this, 2, Intent(this, SendActivity::class.java).setAction(SendActivity.ACTION_SEND_CLIPBOARD)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    // M-08: the transfer in progress shows here too.
+    val moving = s.transfers.firstOrNull { it.active }
     val disconnect = PendingIntent.getService(this, 1, Intent(this, ConnectionService::class.java).setAction(ACTION_DISCONNECT),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_stat_copyferry)
       .setContentTitle(text)
+      .apply {
+        if (moving != null) {
+          val pct = if (moving.total > 0) (moving.done.get() * 100 / moving.total).toInt() else 0
+          setContentText(getString(if (moving.incoming) R.string.notif_receiving else R.string.notif_sending, moving.name, pct))
+          setProgress(100, pct, moving.state == "waiting")
+        }
+        if (connected != null) addAction(0, getString(R.string.notif_send_clipboard), sendClip)
+      }
       .setContentIntent(open)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -91,6 +114,19 @@ class ConnectionService : Service() {
     private const val CHANNEL_ID = "connection"
     private const val NOTIFICATION_ID = 1
     private const val ACTION_DISCONNECT = "app.copyferry.DISCONNECT"
+    private const val ACTION_SEND_FILES = "app.copyferry.SEND_FILES"
+
+    /** Hands [uris] to the service with their read permission, so the upload keeps going after the activity closes. */
+    fun sendFiles(context: Context, uris: List<Uri>): Boolean {
+      if (uris.isEmpty()) return false
+      val clip = ClipData.newRawUri("files", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+      val intent = Intent(context, ConnectionService::class.java).setAction(ACTION_SEND_FILES)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = clip }
+      // Callers are visible activities, so a plain start is allowed; the service is already in the foreground.
+      return try { context.startService(intent); true }
+      catch (e: IllegalStateException) { Log.w("CopyFerry", "Send not started: ${e.javaClass.simpleName}"); false }
+      catch (e: SecurityException) { Log.w("CopyFerry", "No read access to a shared file"); false } // sender gave no grant
+    }
 
     fun start(context: Context) {
       try {

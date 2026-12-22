@@ -37,6 +37,42 @@ const en = {
   offline: 'Offline. Check the Wi-Fi.',
   sendFiles: 'Send files',
   sendClipboard: 'Send clipboard',
+  sendHint: 'Files go straight to your PC',
+  photos: 'Photos',
+  videos: 'Videos',
+  documents: 'Documents',
+  audio: 'Audio',
+  recent: 'Recent',
+  clearFinished: 'Clear finished',
+  savedTo: 'Received files are saved in Download/CopyFerry.',
+  pickedSending: 'Sending {count} file(s)…',
+
+  // Transfer rows (M-05, M-08). {pct} {done} {total} {speed} {left}
+  trWaiting: 'Waiting…',
+  trSending: 'Sending · {pct}% · {done} of {total} · {speed} · {left} left',
+  trReceiving: 'Receiving · {pct}% · {done} of {total} · {speed} · {left} left',
+  trSent: 'Sent · {total}',
+  trReceived: 'Received · {total}',
+  trCancelled: 'Cancelled',
+  trFailed: 'Failed: {reason}',
+  trFiles: '{name} · {count} files',
+
+  // M-10 Clipboard
+  clipboard: 'Clipboard',
+  sendMyClipboard: 'Send my clipboard',
+  clipHint: 'Text copied on your PC arrives here and on this phone\'s clipboard. To send from the phone, tap Send my clipboard, use Share, or pick Send to PC after selecting text.',
+  clipEmpty: 'Nothing yet.',
+  clipFromPc: 'From PC · {when}',
+  clipSent: 'Sent to PC · {when}',
+  clipCopied: 'Copied.',
+  copy: 'Copy',
+  delete: 'Delete',
+  justNow: 'just now',
+  minutesAgo: '{n} min ago',
+  hoursAgo: '{n} h ago',
+  res_SENT: 'Sent to your PC.',
+  res_NOT_CONNECTED: 'Not connected. Check the Wi-Fi.',
+  res_NOTHING_TO_SEND: 'The clipboard has no text to send.',
   tryAgain: 'Try again',
   notYet: 'This part of CopyFerry is not built yet.',
 
@@ -64,6 +100,17 @@ const en = {
   err_PAIRING_CLOSED: 'On the PC, open Pair a phone first, then tap Connect again.',
   err_PAIRING_TAMPERED: 'Something on this network interfered with pairing. Try again on a network you trust.',
   err_TOO_MANY_ATTEMPTS: 'Too many tries. Wait a minute and try again.',
+  err_NOT_CONNECTED: 'Not connected to your PC.',
+  err_DISK_FULL: 'Not enough space. Free up some and retry.',
+  err_FOLDER_NOT_WRITABLE: "Can't save the file. Check the storage.",
+  err_CONNECTION_LOST: 'The connection dropped. Send again.',
+  err_HASH_MISMATCH: 'The file arrived damaged. Send again.',
+  err_SIZE_MISMATCH: 'The file arrived incomplete. Send again.',
+  err_SOURCE_MISSING: 'The file is no longer available.',
+  err_SOURCE_CHANGED: 'The file changed while sending. Send again.',
+  err_NO_APP: 'No app on this phone opens this file.',
+  err_NO_PICKER: 'No file picker found on this phone.',
+  err_FAILED: 'Something went wrong. Try again.',
   err_default: 'Pairing failed. Try again.',
 };
 
@@ -74,8 +121,8 @@ export function t(key: StringKey, vars?: Record<string, string>): string {
 }
 
 /** Message for an engine or pairing error code; null when there is nothing to show (e.g. the user cancelled). */
-export function errorText(code: string | null | undefined): string | null {
+export function errorText(code: string | null | undefined, fallback: StringKey = 'err_default'): string | null {
   if (!code || code === 'CANCELLED') return null;
   const key = `err_${code}` as StringKey;
-  return key in en ? en[key] : en.err_default;
+  return key in en ? en[key] : en[fallback];
 }

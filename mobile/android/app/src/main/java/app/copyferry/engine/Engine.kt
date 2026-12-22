@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import app.copyferry.BuildConfig
+import android.net.Uri
+import app.copyferry.engine.clipboard.ClipItem
+import app.copyferry.engine.clipboard.ClipboardSync
 import app.copyferry.engine.db.AppDb
 import app.copyferry.engine.db.PcEntity
 import app.copyferry.engine.net.Envelope
@@ -20,6 +23,11 @@ import app.copyferry.engine.pairing.PairingException
 import app.copyferry.engine.pairing.QrPayload
 import app.copyferry.engine.security.SecretBox
 import app.copyferry.engine.service.ConnectionService
+import app.copyferry.engine.service.Notifications
+import app.copyferry.engine.transfer.TransferItem
+import app.copyferry.engine.transfer.Transfers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,7 +55,15 @@ object Engine {
   data class Pc(val id: String, val name: String, val status: String, val lastSeenAt: Long?)
 
   /** [error] is a code the UI turns into a message: LOCAL_NETWORK_DENIED, CERT_CHANGED, UPDATE_REQUIRED, UNPAIRED_BY_PC. */
-  data class State(val status: String, val pcs: List<Pc>, val error: String?)
+  data class State(
+    val status: String,
+    val pcs: List<Pc>,
+    val error: String?,
+    val transfers: List<TransferItem> = emptyList(),
+    val clips: List<ClipItem> = emptyList(),
+    // TransferItem is mutable and the list holds the same objects, so without this a progress-only change compares equal and StateFlow drops it.
+    val seq: Long = 0,
+  )
 
   private lateinit var app: Context
   private lateinit var db: AppDb
@@ -62,6 +78,9 @@ object Engine {
   private val links = ConcurrentHashMap<String, LinkState>()
   private val certChanged = ConcurrentHashMap<String, Boolean>()
   private val connections = ConcurrentHashMap<String, PcConnection>()
+  lateinit var transfers: Transfers; private set
+  lateinit var clipboard: ClipboardSync; private set
+  private var ticker: Job? = null
 
   val deviceId: String by lazy {
     val prefs = app.getSharedPreferences("engine", Context.MODE_PRIVATE)
@@ -75,6 +94,8 @@ object Engine {
     if (::app.isInitialized) return
     app = context.applicationContext
     db = AppDb.create(app)
+    transfers = Transfers(app, scope, { connections[it] }, ::onTransfersChanged) { Notifications.received(app, it) }
+    clipboard = ClipboardSync(app, ::publish)
     scope.launch {
       db.pcs().observeAll().collect { list ->
         pcs = list
@@ -125,6 +146,41 @@ object Engine {
     return result.name
   }
 
+  // ---- Files and clipboard (SPEC sections 9 and 10) ----
+
+  // shortcut: sends to the first connected PC; the device picker for 2 or more (M-07, UC-18) arrives in M7.
+  private fun target(): PcConnection? = pcs.firstOrNull { links[it.id] == LinkState.CONNECTED }?.let { connections[it.id] }
+  private fun targetId(): String? = pcs.firstOrNull { links[it.id] == LinkState.CONNECTED }?.id
+
+  /** Picker or share sheet. Returns how many files will go, or throws [PairingException] NOT_CONNECTED. */
+  fun sendFiles(uris: List<Uri>): Int {
+    val pc = targetId() ?: throw PairingException("NOT_CONNECTED")
+    return transfers.send(pc, uris)
+  }
+
+  /** SENT, NOT_CONNECTED or NOTHING_TO_SEND. Offline items are never queued (SPEC section 10). */
+  fun sendText(text: String?): String {
+    val c = target() ?: return "NOT_CONNECTED"
+    val data = clipboard.outgoing(text) ?: return "NOTHING_TO_SEND"
+    return if (c.send(Envelope.create(MessageTypes.CLIPBOARD_PUSH, data))) "SENT" else "NOT_CONNECTED"
+  }
+
+  private fun onTransfersChanged() {
+    publish()
+    // While anything moves, refresh progress at most 4 times a second (SPEC section 9).
+    if (transfers.anyActive() && ticker?.isActive != true) {
+      ticker = scope.launch {
+        while (transfers.anyActive()) {
+          val now = System.currentTimeMillis()
+          transfers.all().forEach { it.sampleSpeed(now) }
+          publish()
+          delay(250)
+        }
+        publish()
+      }
+    }
+  }
+
   /** Tells the PC (if connected), then forgets it (SPEC section 7). */
   suspend fun unpair(pcId: String) = withContext(Dispatchers.IO) {
     connections.remove(pcId)?.let { it.send(Envelope.create(MessageTypes.DEVICE_UNPAIR)); it.stop() }
@@ -169,6 +225,7 @@ object Engine {
 
   private val connectionListener = object : PcConnection.Listener {
     override fun onState(pcId: String, state: LinkState, certChanged: Boolean) {
+      if (state != LinkState.CONNECTED && links[pcId] == LinkState.CONNECTED) transfers.onOffline(pcId)
       links[pcId] = state
       this@Engine.certChanged[pcId] = certChanged
       publish()
@@ -189,7 +246,11 @@ object Engine {
     }
 
     override fun onMessage(pcId: String, message: Envelope) {
-      // Clipboard and transfers arrive in later milestones.
+      when (message.type) {
+        MessageTypes.CLIPBOARD_PUSH -> clipboard.onRemote(message.data)
+        MessageTypes.TRANSFER_OFFER -> transfers.onOffer(pcId, message.data)
+        MessageTypes.TRANSFER_CANCEL, MessageTypes.TRANSFER_FAILED -> transfers.onRemoteEnd(message.type, message.data)
+      }
     }
   }
 
@@ -214,7 +275,7 @@ object Engine {
       status != Status.CONNECTED && certChanged.values.any { it } -> "CERT_CHANGED"
       else -> null
     }
-    _state.value = State(status, list, error)
+    _state.value = State(status, list, error, transfers.all(), clipboard.all(), _state.value.seq + 1)
   }
 
   /** Android 17 (API 37) gates LAN access behind a runtime permission (SPEC section 11). */

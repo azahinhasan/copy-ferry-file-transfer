@@ -6,6 +6,7 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {useEngine} from './src/engine';
 import type {RootStack} from './src/navigation';
+import {ClipboardScreen} from './src/screens/ClipboardScreen';
 import {DevicesScreen} from './src/screens/DevicesScreen';
 import {HistoryScreen} from './src/screens/HistoryScreen';
 import {HomeScreen} from './src/screens/HomeScreen';
@@ -60,6 +61,7 @@ export default function App() {
             <>
               <Stack.Screen name="Main" component={MainTabs} />
               <Stack.Screen name="Devices" component={DevicesScreen} options={{headerShown: true, title: t('devices')}} />
+              <Stack.Screen name="Clipboard" component={ClipboardScreen} options={{headerShown: true, title: t('clipboard')}} />
               <Stack.Screen name="Pair" component={PairScreen} options={{headerShown: true, title: ''}} />
             </>
           ) : (
