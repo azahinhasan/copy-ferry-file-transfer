@@ -44,6 +44,36 @@ public static class WindowsShell
         else k.DeleteValue(RunName, throwOnMissingValue: false);
     }
 
+    public const string AfterUpdateArg = "--after-update";
+
+    /// <summary>The exe an update replaces; null for a build-folder run, which opens the release page instead.</summary>
+    public static string? UpdateTarget => IsBuildOutput ? null : Environment.ProcessPath;
+
+    /// <summary>
+    /// Puts the downloaded exe in place and starts it. Windows lets a running exe be renamed but not overwritten,
+    /// so the current one moves aside to .old and the new copy deletes it on start. The caller then shuts down.
+    /// </summary>
+    public static void InstallUpdate(string downloaded)
+    {
+        var exe = Environment.ProcessPath!;
+        var old = exe + ".old";
+        File.Delete(old);
+        File.Move(exe, old);
+        try { File.Move(downloaded, exe); }
+        catch { File.Move(old, exe); throw; }
+        Process.Start(exe, $"{AfterUpdateArg} {Environment.ProcessId}")?.Dispose();
+    }
+
+    /// <summary>On start after an update: waits for the old copy to exit (it holds the single-instance lock and the port), then removes it.</summary>
+    public static void FinishUpdate(string[] args)
+    {
+        var i = Array.IndexOf(args, AfterUpdateArg);
+        if (i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var pid))
+            try { using var p = Process.GetProcessById(pid); p.WaitForExit(15_000); } catch (ArgumentException) { }
+        if (Environment.ProcessPath is { } exe)
+            try { File.Delete(exe + ".old"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Running from a build folder (dotnet run, tests): never register that path by itself.</summary>
     static bool IsBuildOutput => Environment.ProcessPath is { } p &&
         (p.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase) || p.Contains(@"\bin\Release\", StringComparison.OrdinalIgnoreCase));

@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /** Thin bridge: forwards commands to [Engine] and pushes its state to JS. */
 class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryEngineSpec(context) {
@@ -176,6 +178,41 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
     reactApplicationContext.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)
       ?.use { it.count > 0 } == true
   } catch (e: Exception) { false }
+
+  // ---- Updates (GitHub releases) ----
+
+  override fun getVersion(): String = app.copyferry.BuildConfig.VERSION_NAME
+
+  override fun checkUpdate(promise: Promise) {
+    scope.launch {
+      try {
+        val r = withContext(Dispatchers.IO) { Updates.latest() }
+        val current = getVersion()
+        promise.resolve(Arguments.createMap().apply {
+          putString("current", current)
+          putString("latest", r?.version.orEmpty())
+          putBoolean("newer", r != null && Updates.isNewer(r.version, current))
+        })
+      } catch (e: IOException) { promise.reject("OFFLINE", e.message) }
+    }
+  }
+
+  override fun installUpdate(promise: Promise) {
+    val ctx = reactApplicationContext
+    if (!Updates.canInstall(ctx)) {
+      Updates.openInstallSetting(ctx)
+      promise.reject("INSTALL_NOT_ALLOWED", "Allow installing apps, then try again")
+      return
+    }
+    scope.launch {
+      try {
+        val r = withContext(Dispatchers.IO) { Updates.latest() } ?: return@launch promise.reject("OFFLINE", "No release")
+        val apk = withContext(Dispatchers.IO) { Updates.download(ctx, r) }
+        Updates.install(ctx, apk)
+        promise.resolve(null)
+      } catch (e: IOException) { promise.reject(if (e.message == "CORRUPT") "CORRUPT" else "OFFLINE", e.message) }
+    }
+  }
 
   // ---- Clipboard (M-10) ----
 

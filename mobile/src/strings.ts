@@ -102,6 +102,20 @@ const en = {
   clearHistory: 'Clear history',
   clearHistoryConfirm: 'Remove all transfer history? Your files stay where they are.',
   historyCleared: 'History cleared.',
+  // Updates from GitHub releases. {v} version
+  updates: 'Updates',
+  version: 'Version {v}',
+  checkUpdates: 'Check for updates',
+  checking: 'Checking…',
+  upToDate: 'You have the latest version.',
+  updateTo: 'Update to {v}',
+  updateReady: 'Version {v} is available.',
+  noRelease: 'No release on GitHub yet.',
+  downloadingUpdate: 'Downloading…',
+  updateInstaller: 'Follow Android\'s installer to finish.',
+  upd_OFFLINE: 'Could not reach GitHub. Check your internet connection.',
+  upd_CORRUPT: 'The download was cut off. Try again.',
+  upd_INSTALL_NOT_ALLOWED: 'Allow this app to install apps, then tap Update again.',
 
   // Errors (SPEC section 17). Keys match engine error codes.
   err_PC_NOT_FOUND: "Can't find your PC. Check both are on the same Wi-Fi. Windows may also be blocking Copy Ferry File Transfer.",

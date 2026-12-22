@@ -53,6 +53,9 @@ export type HistoryEntry = {
   finishedAt: number;
 };
 
+/** latest is "" when the repo has no release yet. */
+export type UpdateInfo = {current: string; latest: string; newer: boolean};
+
 export type EngineState = {
   /** unpaired | connecting | connected | offline (SPEC section 6) */
   status: string;
@@ -94,6 +97,12 @@ export interface Spec extends TurboModule {
   removeHistory(id: string): Promise<void>;
   clearHistory(): Promise<void>;
   copyClip(id: string): void;
+  /** This app's version, e.g. "1.0.0". */
+  getVersion(): string;
+  /** Asks GitHub for the latest release. Rejects OFFLINE. */
+  checkUpdate(): Promise<UpdateInfo>;
+  /** Downloads the release APK and opens Android's installer. Rejects INSTALL_NOT_ALLOWED (after opening that setting), OFFLINE or CORRUPT. */
+  installUpdate(): Promise<void>;
   deleteClip(id: string): void;
   /** Retry now; also re-checks permissions. */
   reconnect(): void;

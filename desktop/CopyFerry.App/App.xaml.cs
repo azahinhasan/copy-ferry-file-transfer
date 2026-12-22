@@ -28,6 +28,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        WindowsShell.FinishUpdate(e.Args);
         if (!BecomeSingleInstance()) return;
         ThemeManager.Init(AppTheme.System);
 

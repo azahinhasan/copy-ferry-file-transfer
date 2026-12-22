@@ -95,6 +95,16 @@ class EngineLogicTest {
     assertFalse(Pinning.matches("other".toByteArray(), fp))
   }
 
+  @Test fun update_reads_the_tag_redirect_and_compares_versions_numerically() {
+    val r = Updates.fromTagUrl("https://github.com/o/r/releases/tag/v1.10.0")!!
+    assertEquals("1.10.0", r.version)
+    assertEquals("https://github.com/azahinhasan/copy-ferry-file-transfer/releases/download/v1.10.0/CopyFerry.apk", r.apkUrl)
+    assertNull(Updates.fromTagUrl("https://github.com/o/r/releases"))
+    assertTrue(Updates.isNewer("1.10.0", "1.9.2"))
+    assertFalse(Updates.isNewer("1.0.0", "1.0"))
+    assertFalse(Updates.isNewer("1.0.0", "1.0.1"))
+  }
+
   @Test fun backoff_is_1_2_4_8_16_then_30_seconds() {
     assertEquals(listOf(1L, 2, 4, 8, 16, 30, 30), (0..6).map { Backoff.delayMs(it) / 1000 })
   }

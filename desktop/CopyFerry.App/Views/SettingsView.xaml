@@ -40,6 +40,17 @@
         </Border>
         <TextBlock Style="{StaticResource MutedText}" Margin="0,6" Text="{Binding HistoryMessage}" AutomationProperties.LiveSetting="Polite" />
 
+        <TextBlock Style="{StaticResource H4}" Margin="0,16,0,6" Text="{DynamicResource Settings.Updates}" />
+        <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Row}" BorderThickness="0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding UpdateButton}" Command="{Binding UpdateCommand}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding VersionText, Mode=OneWay}" />
+                </DockPanel>
+            </Border>
+        </Border>
+        <TextBlock Style="{StaticResource MutedText}" Margin="0,6" TextWrapping="Wrap" Text="{Binding UpdateStatus}" AutomationProperties.LiveSetting="Polite" />
+
         <TextBlock Style="{StaticResource MutedText}" Margin="0,16" Text="{DynamicResource Settings.More}" />
     </StackPanel>
 </UserControl>

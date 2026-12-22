@@ -117,6 +117,15 @@ again. A failed or cancelled send has *Retry* (on the phone only for files picke
 **Start with Windows.** *Settings → Start with Windows* (on by default for the installed exe). CopyFerry then opens minimised
 when you sign in. Turn it off there at any time. Builds run from `bin\Debug` or `bin\Release` never turn it on by themselves.
 
+**Updates.** *Settings → Updates → Check for updates* on either app looks at the latest
+[GitHub release](https://github.com/azahinhasan/copy-ferry-file-transfer/releases/latest). If it is newer, the button becomes
+*Update to x.y.z*:
+
+- **PC:** downloads `CopyFerry.exe` next to the running one, swaps it in and restarts. A copy run from `bin\Debug` or
+  `bin\Release` opens the release page instead.
+- **Phone:** downloads `CopyFerry.apk` and opens Android's installer. The first time, Android asks you to allow this app to
+  install apps; allow it, go back and tap *Update* again.
+
 ## Tests and builds
 
 ```bash
@@ -161,3 +170,16 @@ adb install -r installable/CopyFerry.apk
 ```
 
 or copy the file to the phone and open it (allow "install unknown apps"). Until M8 the release build is signed with the **debug key**. That's fine for your own devices, but Play Store uploads, and upgrades from a build signed with a different key, need a real signing key.
+
+### Publishing an update
+
+The apps read releases without signing in, so **the repo (or at least its releases) must be public**.
+
+1. Raise the version in both apps: `<Version>` in `desktop/CopyFerry.App/CopyFerry.App.csproj` and `versionName` (plus
+   `versionCode`) in `mobile/android/app/build.gradle`. Keep them the same, e.g. `1.0.1`.
+2. Build both installable files (above).
+3. On GitHub, create a release with the tag `v1.0.1` and attach `installable/CopyFerry.exe` and `installable/CopyFerry.apk`,
+   with exactly those names. Leave it as a normal release, not a pre-release: the apps only see the latest one.
+
+Phones only accept an APK signed with the same key as the installed app. Release builds use the debug key committed in
+`mobile/android/app/debug.keystore`, so builds from any machine match. Switching to a real key later means one manual reinstall.
