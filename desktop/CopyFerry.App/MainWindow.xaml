@@ -10,6 +10,8 @@
         <BooleanToVisibilityConverter x:Key="Vis" />
         <DataTemplate DataType="{x:Type vm:SendViewModel}"><v:SendView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><v:PlaceholderView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DevicesViewModel}"><v:DevicesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PairViewModel}"><v:PairView /></DataTemplate>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>

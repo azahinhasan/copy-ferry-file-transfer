@@ -1,0 +1,42 @@
+<UserControl x:Class="CopyFerry.App.Views.PairView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Style="{StaticResource H2}" HorizontalAlignment="Center" Text="{DynamicResource Pair.Title}" />
+
+        <!-- QR is always black on white so it scans in dark mode. -->
+        <Border Margin="0,16" Width="232" Height="232" Background="White" CornerRadius="{StaticResource RadiusS}"
+                Visibility="{Binding HasQr, Converter={StaticResource Vis}}">
+            <Image Source="{Binding Qr}" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                   AutomationProperties.Name="{DynamicResource Pair.Title}" />
+        </Border>
+
+        <TextBlock HorizontalAlignment="Center" Text="{Binding Countdown}" Visibility="{Binding HasQr, Converter={StaticResource Vis}}" />
+
+        <StackPanel Visibility="{Binding IsExpired, Converter={StaticResource Vis}}" Margin="0,16">
+            <TextBlock HorizontalAlignment="Center" Foreground="{DynamicResource Bad}" Text="{DynamicResource Pair.Expired}" />
+            <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,8" Content="{DynamicResource Pair.NewCode}" Command="{Binding NewCodeCommand}" />
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,12" Visibility="{Binding HasNetwork, Converter={StaticResource Vis}}">
+            <Run Text="{DynamicResource Pair.NoCamera}" />
+            <Run FontWeight="SemiBold" Foreground="{DynamicResource Text}" Text="{Binding Address, Mode=OneWay}" />
+        </TextBlock>
+        <TextBlock HorizontalAlignment="Center" Margin="0,12" Foreground="{DynamicResource Bad}" Text="{DynamicResource Pair.NoNetwork}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasNetwork}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <Button HorizontalAlignment="Center" Content="{DynamicResource Common.Cancel}" Command="{Binding CancelCommand}" />
+    </StackPanel>
+</UserControl>

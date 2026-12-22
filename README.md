@@ -44,6 +44,10 @@ npm run desktop
 dotnet run --project desktop/CopyFerry.App
 ```
 
+The desktop app runs a local server on port 47820 (or the next free one up to 47829).
+On first start Windows Firewall asks about it: allow **private networks** only, or the phone cannot connect.
+Its data (database, TLS certificate) lives in `%LOCALAPPDATA%\CopyFerry`; delete that folder to start fresh.
+
 **Mobile only:**
 
 ```bash

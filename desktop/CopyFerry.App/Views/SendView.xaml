@@ -10,7 +10,7 @@
             <TextBlock Style="{StaticResource H2}" HorizontalAlignment="Center" Text="{DynamicResource Empty.Title}" />
             <TextBlock Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,8,0,16" Text="{DynamicResource Empty.Hint}" />
             <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Content="{DynamicResource Empty.Pair}"
-                    Command="{Binding DataContext.PairCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    Command="{Binding DataContext.StartPairingCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
         </StackPanel>
 
         <!-- D-01: drop zone. Sending arrives in M3. -->
