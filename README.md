@@ -96,20 +96,22 @@ cd mobile/android && ./gradlew testDebugUnitTest     # Kotlin engine unit tests
 
 ## Building installable files locally
 
+Both build commands put their result in the **`installable/`** folder at the repo root (ignored by git), so the files are easy to find.
+
 ### Desktop: `CopyFerry.exe`
 
 ```bash
 npm run build:desktop
 ```
 
-This produces **`dist/desktop/CopyFerry.exe`**, a single self-contained file that includes the .NET runtime, so the target PC needs nothing installed. Copy it anywhere and double-click it. The first time it runs, Windows asks whether CopyFerry may use the network; allow **private networks**.
+This produces **`installable/CopyFerry.exe`**, a single self-contained file that includes the .NET runtime, so the target PC needs nothing installed. Copy it anywhere and double-click it. The first time it runs, Windows asks whether CopyFerry may use the network; allow **private networks**.
 
 The same thing without npm:
 
 ```bash
 dotnet publish desktop/CopyFerry.App -c Release -r win-x64 --self-contained \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/desktop
+  -p:EnableCompressionInSingleFile=true -p:DebugType=none -o installable
 ```
 
 For ARM PCs, use `-r win-arm64`. A real per-user installer (Start-menu entry, firewall rule, uninstaller) arrives in M8. Until then the exe is the whole app, and it keeps its data in `%LOCALAPPDATA%\CopyFerry`.
@@ -118,13 +120,13 @@ For ARM PCs, use `-r win-arm64`. A real per-user installer (Start-menu entry, fi
 
 ```bash
 npm run build:android          # Windows (runs gradlew.bat)
-cd mobile/android && ./gradlew assembleRelease   # macOS / Linux
+cd mobile/android && ./gradlew assembleRelease   # macOS / Linux (APK stays in the Gradle output folder)
 ```
 
-This produces **`mobile/android/app/build/outputs/apk/release/app-release.apk`**, which includes the JS bundle, so it runs without Metro. Install it on a USB-connected phone with:
+This produces **`installable/CopyFerry.apk`** (copied from the Gradle output folder), which includes the JS bundle, so it runs without Metro. Install it on a USB-connected phone with:
 
 ```bash
-adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+adb install -r installable/CopyFerry.apk
 ```
 
 or copy the file to the phone and open it (allow "install unknown apps"). Until M8 the release build is signed with the **debug key**. That's fine for your own devices, but Play Store uploads, and upgrades from a build signed with a different key, need a real signing key.

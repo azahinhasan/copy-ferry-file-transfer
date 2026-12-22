@@ -7,8 +7,8 @@
     "mobile": "npm --prefix mobile start",
     "dev": "concurrently -n desktop,mobile -c blue,green \"npm run desktop\" \"npm run mobile\"",
     "android": "npm --prefix mobile run android",
-    "build:desktop": "dotnet publish desktop/CopyFerry.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/desktop",
-    "build:android": "cd mobile/android && .\\gradlew.bat assembleRelease"
+    "build:desktop": "dotnet publish desktop/CopyFerry.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o installable",
+    "build:android": "cd mobile/android && .\\gradlew.bat assembleRelease && cd ../.. && node -e \"require('fs').mkdirSync('installable',{recursive:true});require('fs').copyFileSync('mobile/android/app/build/outputs/apk/release/app-release.apk','installable/CopyFerry.apk')\""
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
