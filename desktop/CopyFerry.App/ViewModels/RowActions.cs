@@ -1,0 +1,154 @@
+using CopyFerry.App.Services;
+using CopyFerry.App.Strings;
+using CopyFerry.Core.Protocol;
+using CopyFerry.Core.Storage;
+using CopyFerry.Core.Transfers;
+using System.IO;
+using System.Windows.Threading;
+
+namespace CopyFerry.App.ViewModels;
+
+/// <summary>
+/// What file rows do, shared by Send's Recent list and History. Removing waits about 4 s so Undo can bring the
+/// row back; only then is it deleted (REDESIGN section 6).
+/// </summary>
+public sealed class RowActions(AppServices s)
+{
+    readonly HashSet<string> _hidden = [];
+    readonly Dictionary<string, FileRowViewModel> _rows = [];
+    bool _started;
+
+    /// <summary>Rows were hidden or brought back: lists rebuild.</summary>
+    public event Action? Changed;
+    /// <summary>A send started from a row (retry, send again): Send shows its progress.</summary>
+    public event Action? Sent;
+
+    public bool IsHidden(string id) => _hidden.Contains(id);
+
+    /// <summary>
+    /// Every row, newest first: this session's transfers, then history. Rows keep their identity between calls,
+    /// so Send and History share them and an animation never plays twice.
+    /// </summary>
+    public IReadOnlyList<FileRowViewModel> Rows()
+    {
+        var live = s.Transfers.All.ToList();
+        var liveIds = live.Select(t => t.Id).ToHashSet();
+        var list = live.Select(t => Row(t.Id, () => NewLive(t)))
+            .Concat(s.History.List().Where(e => !liveIds.Contains(e.Id)).Select(e => Row(e.Id, () => new HistoryRowViewModel(this, s, e))))
+            .ToList();
+        foreach (var gone in _rows.Keys.Except(list.Select(r => r.Id)).ToList()) _rows.Remove(gone);
+        _started = true;
+        return list.Where(r => !_hidden.Contains(r.Id)).ToList();
+    }
+
+    /// <summary>Progress, speed and time left: four times a second while anything runs.</summary>
+    public void Tick()
+    {
+        foreach (var r in _rows.Values.OfType<LiveRowViewModel>()) r.Tick();
+    }
+
+    FileRowViewModel Row(string id, Func<FileRowViewModel> create) =>
+        _rows.TryGetValue(id, out var row) ? row : _rows[id] = create();
+
+    LiveRowViewModel NewLive(Transfer t)
+    {
+        var row = new LiveRowViewModel(this, t) { Fresh = _started };
+        row.Tick();
+        if (_started && row.Incoming) Ui.FlyIn(row.Kind);
+        return row;
+    }
+
+    public void Main(FileRowViewModel row)
+    {
+        switch (row.State)
+        {
+            case RowState.Running or RowState.Waiting:
+                Ui.Toast(Text.Get("Transfer.StillRunning"));
+                break;
+            case RowState.Problem when !row.Incoming:
+                SendAgain(row);
+                break;
+            case RowState.Problem:
+                Ui.Toast(row.Problem ?? Text.Get("Transfer.Failed"));
+                break;
+            default:
+                Open(row);
+                break;
+        }
+    }
+
+    /// <summary>A single file opens itself; several open their folder.</summary>
+    void Open(FileRowViewModel row)
+    {
+        var files = row.Files();
+        var first = files.Select(f => f.Local).FirstOrDefault(File.Exists);
+        if (first == null) { Ui.Toast(Text.Get("Transfer.Missing")); return; }
+        WindowsShell.Open(files.Count == 1 ? first : Path.GetDirectoryName(first)!);
+    }
+
+    public void ShowInFolder(FileRowViewModel row)
+    {
+        if (row.Files().Select(f => f.Local).FirstOrDefault(File.Exists) is { } f) WindowsShell.ShowInFolder(f);
+        else Ui.Toast(Text.Get("Transfer.Missing"));
+    }
+
+    /// <summary>Send again and retry: the same files under the same names, to the connected phone.</summary>
+    public void SendAgain(FileRowViewModel row)
+    {
+        if (s.Connected.Count == 0) { Ui.Toast(Text.Get("Clip.NotConnected")); return; }
+        var files = row.Files().Where(f => f.Local != null && File.Exists(f.Local)).Select(f => (f.Local!, f.Relative)).ToList();
+        if (files.Count == 0 || !Send(files, row.Kind)) { Ui.Toast(Text.Get("Transfer.MissingAll")); return; }
+        // A failed attempt makes way for the new one instead of listing both.
+        if (row.Failed) Forget(row.Id);
+        Sent?.Invoke();
+    }
+
+    public void Cancel(FileRowViewModel row)
+    {
+        if (s.Transfers.Cancel(row.Id) != null) Ui.Toast(Text.Get("Transfer.CancelledToast"));
+    }
+
+    public void Remove(FileRowViewModel row)
+    {
+        _hidden.Add(row.Id);
+        Changed?.Invoke();
+        Ui.Toast(Text.Get("Transfer.Removed"), Text.Get("Common.Undo"), () =>
+        {
+            _hidden.Remove(row.Id);
+            Changed?.Invoke();
+        }, onExpired: () =>
+        {
+            if (_hidden.Remove(row.Id)) Forget(row.Id);
+        });
+    }
+
+    void Forget(string id)
+    {
+        s.History.Delete(id);
+        s.Transfers.Forget(id);
+    }
+
+    // ---- Sending (Send page, drops, rows) ----
+
+    public bool Send(IEnumerable<string> paths) => Start(id => s.Transfers.CreateOutgoing(id, paths));
+
+    public bool Send(IEnumerable<(string Path, string Relative)> files, string kind) => Start(id => s.Transfers.CreateOutgoing(id, files), kind);
+
+    bool Start(Func<string, Transfer?> create, string? kind = null)
+    {
+        // shortcut: sends to the first connected phone; the device picker for 2 or more (M-07/UC-18) arrives in M7.
+        if (s.Connected.FirstOrDefault() is not { } device) return false;
+        if (create(device.Id) is not { } t) return false;
+        Ui.FlyOut(kind ?? FileRowViewModel.KindOf(t.Files[0].Info.RelativePath, t.Files.Count));
+        _ = OfferAsync(t);
+        return true;
+    }
+
+    async Task OfferAsync(Transfer t)
+    {
+        if (!await s.Hub.SendAsync(t.DeviceId, Envelope.Create(MessageTypes.TransferOffer, TransferManager.OfferOf(t))))
+            s.Transfers.RemoteEnded(t.DeviceId, t.Id, false, "CONNECTION_LOST");
+    }
+
+    public static void OnUi(Action a) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(a, DispatcherPriority.Normal);
+}

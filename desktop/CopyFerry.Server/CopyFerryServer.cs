@@ -126,9 +126,12 @@ public sealed class CopyFerryServer : IAsyncDisposable
 
         // ---- Files (SPEC sections 8 and 9, docs/PROTOCOL.md). Every call is authenticated and limited to the device's own transfers.
 
-        app.MapPost("/v1/transfers", (HttpContext ctx, TransferOfferData offer) =>
+        app.MapPost("/v1/transfers", async (HttpContext ctx, TransferOfferData offer) =>
         {
             if (Authenticate(ctx, devices) is not { } device) return Unauthorized();
+            // Accept files: Ask every time. The request waits for Accept or Reject, like pairing's Allow.
+            if (offer?.Files is { Length: > 0 } && !await transfers.ApproveAsync(device.Id, offer))
+                return Error(StatusCodes.Status403Forbidden, "REJECTED", "The PC did not accept the files.");
             return transfers.OfferIncoming(device.Id, offer) switch
             {
                 null => Results.Ok(new { state = "accepted" }),

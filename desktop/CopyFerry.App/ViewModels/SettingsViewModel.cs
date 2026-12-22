@@ -2,23 +2,98 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
-using CopyFerry.App.Views;
+using CopyFerry.App.Themes;
 using CopyFerry.Core.Updates;
+using Microsoft.Win32;
+using System.IO;
 using System.Net.Http;
 using System.Reflection;
-using System.IO;
 using System.Windows;
 
 namespace CopyFerry.App.ViewModels;
 
-/// <summary>D-08 Settings. Changes apply at once (UC-20). The other options arrive in M7.</summary>
-public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Nav.Settings")
+/// <summary>
+/// Settings (REDESIGN section 5): Appearance, Files, General, Privacy, Updates. Changes apply at once (UC-20).
+/// Only settings that work are shown.
+/// </summary>
+public sealed partial class SettingsViewModel : PageViewModel
 {
-    [ObservableProperty] public partial bool StartWithWindows { get; set; } = WindowsShell.StartsWithWindows;
-    [ObservableProperty] public partial string? Message { get; set; }
-    [ObservableProperty] public partial string? HistoryMessage { get; set; }
+    public const string SaveFolderKey = "saveFolder";
+    readonly AppServices _s;
 
-    public string SaveFolder => s.Transfers.SaveRoot;
+    public SettingsViewModel(AppServices s) : base("Nav.Settings", "settings")
+    {
+        _s = s;
+        Themes = Enum.GetValues<AppTheme>().Select(t => new Choice(t.ToString(), Text.Get($"Theme.{t}"), SetTheme)).ToList();
+        Themes.First(c => c.Id == ThemeManager.Mode.ToString()).IsSelected = true;
+        Accept = [new Choice("always", Text.Get("Accept.Always"), id => Prefs.AskBeforeAccepting = id == "ask"),
+                  new Choice("ask", Text.Get("Accept.Ask"), id => Prefs.AskBeforeAccepting = id == "ask")];
+        Accept[Prefs.AskBeforeAccepting ? 1 : 0].IsSelected = true;
+    }
+
+    public IReadOnlyList<Choice> Themes { get; }
+    public IReadOnlyList<Choice> Accept { get; }
+
+    void SetTheme(string id)
+    {
+        var t = ThemeManager.Parse(id);
+        _s.Settings.Set("theme", t.ToString().ToLowerInvariant());
+        ThemeManager.Apply(t);
+    }
+
+    // ---- Files ----
+
+    public string SaveFolder => _s.Transfers.SaveRoot;
+
+    [RelayCommand]
+    void ChangeFolder()
+    {
+        var dialog = new OpenFolderDialog { InitialDirectory = Directory.Exists(SaveFolder) ? SaveFolder : null, Title = Text.Get("Settings.SaveTo") };
+        if (dialog.ShowDialog() != true) return;
+        _s.Settings.Set(SaveFolderKey, dialog.FolderName);
+        OnPropertyChanged(nameof(SaveFolder));
+    }
+
+    [RelayCommand]
+    void OpenSaveFolder()
+    {
+        Directory.CreateDirectory(SaveFolder);
+        WindowsShell.Open(SaveFolder);
+    }
+
+    // ---- General ----
+
+    [ObservableProperty] public partial bool StartWithWindows { get; set; } = WindowsShell.StartsWithWindows;
+    [ObservableProperty] public partial string? StartupMessage { get; set; }
+
+    partial void OnStartWithWindowsChanged(bool value)
+    {
+        try
+        {
+            WindowsShell.SetStartWithWindows(value);
+            _s.Settings.Set("startWithWindows", value ? "on" : "off");
+            StartupMessage = null;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            StartupMessage = Text.Get("Settings.StartupBlocked"); // e.g. blocked by company policy
+        }
+    }
+
+    // KeepInTray, Notifications and HideNames bind straight to Prefs.
+
+    /// <summary>Asks first (SPEC section 14). Files on disk are not touched.</summary>
+    [RelayCommand]
+    async Task ClearHistory()
+    {
+        if (!await Ui.Confirm(Text.Get("Settings.ClearTitle"), Text.Get("Settings.ClearBody"), Text.Get("Settings.ClearConfirm"), Text.Get("Settings.ClearKeep")))
+            return;
+        _s.History.Clear();
+        _s.Transfers.ClearFinished();
+        Ui.Toast(Text.Get("Settings.Cleared"));
+    }
+
+    // ---- Updates ----
 
     static readonly HttpClient Http = Updater.CreateClient();
     static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
@@ -46,7 +121,8 @@ public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Na
                 return;
             }
             if (WindowsShell.UpdateTarget is not { } exe) { WindowsShell.Open(Updater.ReleasesPage); return; }
-            if (s.Transfers.All.Any(t => t.IsActive) && !MessageDialog.Confirm(Text.Get("Settings.Updates"), Text.Get("Settings.UpdateBusy"), UpdateButton))
+            if (_s.Transfers.All.Any(t => t.IsActive) &&
+                !await Ui.Confirm(Text.Get("Settings.UpdateBusyTitle"), Text.Get("Settings.UpdateBusy"), UpdateButton, Text.Get("Common.Cancel")))
                 return;
             var file = exe + ".new"; // same folder, so the swap is a rename
             await Updater.DownloadAsync(Http, _release.AssetUrl(Updater.ExeName), file, new Progress<double>(p => UpdateStatus = Text.Format("Settings.Downloading", (int)(p * 100))));
@@ -56,36 +132,5 @@ public sealed partial class SettingsViewModel(AppServices s) : PageViewModel("Na
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { UpdateStatus = Text.Get("Settings.UpdateOffline"); }
         catch (InvalidDataException) { UpdateStatus = Text.Get("Settings.UpdateCorrupt"); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { UpdateStatus = Text.Get("Settings.UpdateCantWrite"); }
-    }
-
-    partial void OnStartWithWindowsChanged(bool value)
-    {
-        try
-        {
-            WindowsShell.SetStartWithWindows(value);
-            s.Settings.Set("startWithWindows", value ? "on" : "off");
-            Message = null;
-        }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            Message = Text.Get("Settings.StartupBlocked"); // e.g. blocked by company policy
-        }
-    }
-
-    /// <summary>Asks first (SPEC section 14). Files on disk are not touched.</summary>
-    [RelayCommand]
-    void ClearHistory()
-    {
-        if (!MessageDialog.Confirm(Text.Get("Settings.ClearHistory"), Text.Get("Settings.ClearHistoryConfirm"), Text.Get("Settings.ClearHistory")))
-            return;
-        s.History.Clear();
-        HistoryMessage = Text.Get("Settings.HistoryCleared");
-    }
-
-    [RelayCommand]
-    void OpenSaveFolder()
-    {
-        Directory.CreateDirectory(SaveFolder);
-        WindowsShell.Open(SaveFolder);
     }
 }

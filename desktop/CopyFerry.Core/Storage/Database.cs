@@ -46,5 +46,13 @@ public sealed class Database
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """;
         cmd.ExecuteNonQuery();
+
+        // v2 (redesign): pinned clips. Added in place so existing clips, history, devices and settings stay.
+        cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('clipboard_items') WHERE name = 'pinned'";
+        if ((long)cmd.ExecuteScalar()! == 0)
+        {
+            cmd.CommandText = "ALTER TABLE clipboard_items ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0";
+            cmd.ExecuteNonQuery();
+        }
     }
 }

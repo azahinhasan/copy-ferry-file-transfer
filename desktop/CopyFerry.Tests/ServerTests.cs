@@ -250,6 +250,28 @@ public sealed class ServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ask_every_time_waits_for_the_answer_and_rejects_with_403()
+    {
+        using var http = Authed("phone-1", await Pair());
+        var offer = new TransferOfferData("t1", [new TransferFileInfo("f1", "a.txt", 1, null)]);
+        var answer = new TaskCompletionSource<bool>();
+        _transfers.Approve = (device, o) => { Assert.Equal("phone-1", device); return answer.Task; };
+
+        var pending = http.PostAsJsonAsync("/v1/transfers", offer);
+        await Task.Delay(200);
+        Assert.False(pending.IsCompleted); // waits for the PC user
+        answer.SetResult(false);
+        var rejected = await pending;
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        Assert.Contains("REJECTED", await rejected.Content.ReadAsStringAsync());
+        Assert.Empty(_transfers.All);
+
+        _transfers.Approve = (_, _) => Task.FromResult(true);
+        (await http.PostAsJsonAsync("/v1/transfers", offer)).EnsureSuccessStatusCode();
+        Assert.Single(_transfers.All);
+    }
+
+    [Fact]
     public async Task Phone_to_PC_upload_keeps_folders_and_verifies_hashes()
     {
         using var http = Authed("phone-1", await Pair());

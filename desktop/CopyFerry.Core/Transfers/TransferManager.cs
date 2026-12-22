@@ -74,6 +74,22 @@ public sealed class TransferManager(Func<string> saveRoot)
 
     public IEnumerable<Transfer> All => _all.Values.OrderByDescending(t => t.CreatedAt);
 
+    /// <summary>
+    /// Accept files: Ask every time. Asked before a phone's offer is accepted; false rejects it.
+    /// Null accepts at once (Always). The server waits at most <see cref="ApproveTimeout"/>.
+    /// </summary>
+    public Func<string, TransferOfferData, Task<bool>>? Approve { get; set; }
+    /// <summary>60 s; the phone waits up to 75 s for the answer (PROTOCOL.md).</summary>
+    public TimeSpan ApproveTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Asks <see cref="Approve"/>; no answer in time counts as no.</summary>
+    public async Task<bool> ApproveAsync(string deviceId, TransferOfferData offer)
+    {
+        if (Approve is not { } ask) return true;
+        try { return await ask(deviceId, offer).WaitAsync(ApproveTimeout); }
+        catch (TimeoutException) { return false; }
+    }
+
     public string SaveRoot => saveRoot();
 
     // ---- Phone to PC ----
@@ -302,6 +318,12 @@ public sealed class TransferManager(Func<string> saveRoot)
     public void DeviceOffline(string deviceId)
     {
         foreach (var t in _all.Values.Where(t => t.DeviceId == deviceId && t.IsActive)) End(t, TransferState.Failed, "CONNECTION_LOST");
+    }
+
+    /// <summary>Forgets one finished transfer (Remove from history on a Recent row).</summary>
+    public void Forget(string transferId)
+    {
+        if (_all.TryGetValue(transferId, out var t) && !t.IsActive && _all.TryRemove(transferId, out _)) Changed?.Invoke();
     }
 
     /// <summary>Forgets finished transfers (the Recent list's Clear). History keeps its own copy.</summary>
