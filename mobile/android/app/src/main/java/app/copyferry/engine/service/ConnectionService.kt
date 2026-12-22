@@ -94,6 +94,7 @@ class ConnectionService : Service() {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_stat_copyferry)
+      .setColor(getColor(R.color.ic_launcher_background))
       .setContentTitle(text)
       .apply {
         if (moving != null) {

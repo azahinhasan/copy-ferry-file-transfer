@@ -39,6 +39,7 @@ object Notifications {
       else context.getString(R.string.notif_received_many, item.fileCount)
     val notification = NotificationCompat.Builder(context, CHANNEL_FILES)
       .setSmallIcon(R.drawable.ic_stat_copyferry)
+      .setColor(context.getColor(R.color.ic_launcher_background))
       .setContentTitle(title)
       .setContentText(context.getString(R.string.notif_received_where))
       .setContentIntent(PendingIntent.getActivity(context, item.id.hashCode(), openIntent(item),
@@ -55,6 +56,7 @@ object Notifications {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     channel(context).notify(item.id.hashCode(), NotificationCompat.Builder(context, CHANNEL_FILES)
       .setSmallIcon(R.drawable.ic_stat_copyferry)
+      .setColor(context.getColor(R.color.ic_launcher_background))
       .setContentTitle(context.resources.getQuantityString(R.plurals.notif_ask, item.fileCount, item.fileCount))
       .setContentText(context.getString(R.string.notif_ask_hint))
       .setContentIntent(open)
