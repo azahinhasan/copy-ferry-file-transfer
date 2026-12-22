@@ -1,6 +1,15 @@
 # Copy Ferry Local File Transfer
 
+[![Latest version](https://img.shields.io/github/v/release/azahinhasan/copy-ferry-file-transfer?label=version&color=C93F08)](https://github.com/azahinhasan/copy-ferry-file-transfer/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2B2B2B)](LICENSE)
+![Platforms: Windows and Android](https://img.shields.io/badge/platforms-Windows%20%7C%20Android-2B2B2B)
+
 Ferry files and clips across: LAN file and clipboard sharing between an Android phone and a Windows PC.
+
+[![Download the latest release](https://img.shields.io/badge/Download-latest%20release-C93F08?style=for-the-badge&logo=github&logoColor=white)](https://github.com/azahinhasan/copy-ferry-file-transfer/releases/latest)
+
+Windows: `CopyFerry-Setup-<version>.exe` (or the `-portable.exe` to run without installing). Android: `CopyFerry-<version>.apk`.
+
 Product spec: [docs/SPEC.md](docs/SPEC.md). Wire protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ![Copy Ferry Local File Transfer in the dark theme: the PC app and the phone app side by side](docs/screenshots/copyferry-dark.png)
