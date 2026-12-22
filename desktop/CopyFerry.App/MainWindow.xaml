@@ -26,9 +26,11 @@
                 <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="12">
                     <StackPanel>
                         <TextBlock Text="{Binding StatusTitle}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding StatusDetail}" Foreground="{DynamicResource Muted}">
+                        <TextBlock Text="{Binding StatusDetail}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
+                                    <!-- Set here, not on the element: a local value would override the trigger below. -->
+                                    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding StatusOk}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource Ok}" />

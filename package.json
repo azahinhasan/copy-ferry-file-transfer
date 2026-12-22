@@ -5,7 +5,8 @@
     "setup": "npm install && npm --prefix mobile install && dotnet restore desktop/CopyFerry.slnx",
     "desktop": "dotnet run --project desktop/CopyFerry.App",
     "mobile": "npm --prefix mobile start",
-    "dev": "concurrently -n desktop,mobile -c blue,green \"npm run desktop\" \"npm run mobile\""
+    "dev": "concurrently -n desktop,mobile -c blue,green \"npm run desktop\" \"npm run mobile\"",
+    "android": "npm --prefix mobile run android"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

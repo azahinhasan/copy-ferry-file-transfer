@@ -181,7 +181,8 @@ class PcConnection(
     } finally {
       pinger.cancel()
       socket = null
-      ws.cancel()
+      // close, not cancel: messages already queued (device.unpair) go out first. Dead sockets were cancelled above.
+      ws.close(1000, null)
     }
   }
 }

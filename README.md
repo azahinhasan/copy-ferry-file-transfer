@@ -1,19 +1,21 @@
-# Copy Ferry
+# CopyFerry
 
-File transfer between desktop and mobile.
+Ferry files and clips across: LAN file and clipboard sharing between an Android phone and a Windows PC.
+Product spec: [docs/SPEC.md](docs/SPEC.md). Wire protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-| Folder     | What it is                                  |
-|------------|---------------------------------------------|
-| `desktop/` | Desktop app, .NET 10 (WPF, Windows)         |
-| `mobile/`  | Mobile app, React Native (Expo, TypeScript) |
+| Folder     | What it is                                                               |
+|------------|--------------------------------------------------------------------------|
+| `desktop/` | Windows app, .NET 10 WPF, with the local HTTPS/WebSocket server          |
+| `mobile/`  | Android app, React Native 0.89 UI + Kotlin engine (`android/.../engine`) |
+| `shared/`  | JSON fixtures both test suites read                                      |
 
 ## Requirements
 
+- Windows 10 22H2 or 11
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) 20 or newer (with npm)
-- To run the mobile app, one of:
-  - the **Expo Go** app on your phone (phone and PC on the same Wi-Fi), or
-  - an Android emulator (Android Studio) / iOS simulator (Xcode, macOS only)
+- [Node.js](https://nodejs.org/) 22.11 or newer (with npm)
+- For Android: [Android Studio](https://developer.android.com/studio) with Android SDK 37 and JDK 17,
+  `ANDROID_HOME` set, and a phone (USB debugging on) or an emulator. Use a real phone to test discovery on Wi-Fi.
 
 ## First-time setup
 
@@ -23,17 +25,23 @@ From the repo root:
 npm run setup
 ```
 
-This installs the root tools, the mobile app's packages and restores the .NET packages.
+This installs the root tools and the mobile app's packages, and restores the .NET packages.
 Run it again after pulling changes that touch `package.json` or a `.csproj`.
 
 ## Running
 
 All commands run from the repo root.
 
-**Both together** (output from each is prefixed with `[desktop]` / `[mobile]`; Ctrl+C stops both):
+**Desktop + Metro together** (output prefixed `[desktop]` / `[mobile]`; Ctrl+C stops both):
 
 ```bash
 npm run dev
+```
+
+Then, in a second terminal, build and install the Android app once (again after Kotlin or native changes):
+
+```bash
+npm run android
 ```
 
 **Desktop only:**
@@ -51,19 +59,38 @@ Its data (database, TLS certificate) lives in `%LOCALAPPDATA%\CopyFerry`; delete
 **Mobile only:**
 
 ```bash
-npm run mobile
-# or:
-cd mobile && npx expo start
+npm run mobile     # Metro, the JS dev server
+npm run android    # build, install and open the app on the phone or emulator
 ```
 
-When the Expo dev server starts, scan the QR code with Expo Go, or press `a` for Android / `i` for iOS.
-In `npm run dev` the Expo keyboard shortcuts do not work, so scan the QR code, or run `npm run mobile`
-in its own terminal if you need them.
+### Android 17 and the debug build
 
-## Building
+The app targets Android 17 (API 37), where reaching the LAN needs the **local network** permission.
+A debug build loads its JavaScript from Metro on the PC, so on Android 17 it asks for that permission at launch,
+and if you deny it the app shows a blank screen. Two fixes for development:
+
+- connect over USB and point the app at `localhost`: run `adb reverse tcp:8081 tcp:8081`,
+  then in the app's dev menu choose *Change bundle location* and enter `localhost:8081`; or
+- allow the permission when asked.
+
+Release builds bundle the JavaScript and ask for the permission only on the Permissions screen.
+
+### Pairing without a camera (emulators, debug builds only)
+
+Emulators cannot scan the QR code. In a **debug** build you can hand the QR text to the app instead
+(the QR JSON, URL-encoded):
 
 ```bash
-dotnet build desktop/CopyFerry.slnx   # desktop
-dotnet test desktop/CopyFerry.slnx    # desktop tests
-cd mobile && npx tsc --noEmit         # mobile type check
+adb shell am start -a android.intent.action.VIEW -d "copyferry-debug://pair?data=<url-encoded QR JSON>"
+```
+
+Release builds have neither this intent nor the code path. Manual pairing by IP address arrives in milestone M7.
+
+## Tests and builds
+
+```bash
+dotnet test desktop/CopyFerry.slnx                   # desktop unit + integration tests
+cd mobile && npx tsc --noEmit && npx jest            # mobile type check and JS tests
+cd mobile/android && ./gradlew testDebugUnitTest     # Kotlin engine unit tests
+cd mobile/android && ./gradlew assembleRelease       # release APK (debug-signed until M8)
 ```
