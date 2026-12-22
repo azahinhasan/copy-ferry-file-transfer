@@ -11,17 +11,18 @@ import java.io.File
 import java.io.IOException
 
 /**
- * In-app updates from the latest GitHub release, which carries CopyFerry.apk and CopyFerry.exe.
+ * In-app updates from the latest GitHub release, which carries CopyFerry-<version>.apk and CopyFerry-Setup-<version>.exe.
  * Uses github.com links, not the API: the API allows 60 calls an hour per IP, which shared IPs use up.
  * The repo must be public. Android itself checks that the new APK is signed with the same key before it installs.
  */
 object Updates {
   private const val REPO = "https://github.com/azahinhasan/copy-ferry-file-transfer"
-  private const val APK = "CopyFerry.apk"
 
   /** "v1.2.0" in [tag], "1.2.0" in [version]. */
   data class Release(val version: String, val tag: String) {
-    val apkUrl get() = "$REPO/releases/download/$tag/$APK"
+    /** The build names its file after the version, and the release tag is "v" plus that version. */
+    val apkName get() = "CopyFerry-$version.apk"
+    val apkUrl get() = "$REPO/releases/download/$tag/$apkName"
   }
 
   /** Plain client: GitHub uses public certificates, unlike the pinned PC connection. Follows redirects. */
@@ -57,7 +58,7 @@ object Updates {
 
   /** Downloads to the app's cache. Throws IOException("CORRUPT"), and deletes the file, when it is cut off. Blocking. */
   fun download(context: Context, r: Release): File {
-    val file = File(context.cacheDir, "updates/$APK").apply { parentFile?.mkdirs() }
+    val file = File(context.cacheDir, "updates/${r.apkName}").apply { parentFile?.mkdirs() }
     try {
       http.newCall(Request.Builder().url(r.apkUrl).header("User-Agent", "CopyFerry-Updater").build()).execute().use { res ->
         if (!res.isSuccessful) throw IOException("HTTP ${res.code}")

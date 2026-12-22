@@ -11,7 +11,7 @@ public class UpdaterTests
     {
         var r = Updater.FromTagUrl(new Uri("https://github.com/o/r/releases/tag/v1.2.0"))!;
         Assert.Equal(new Version(1, 2, 0), r.Version);
-        Assert.Equal("https://github.com/azahinhasan/copy-ferry-file-transfer/releases/download/v1.2.0/CopyFerry.exe", r.AssetUrl(Updater.ExeName));
+        Assert.Equal("https://github.com/azahinhasan/copy-ferry-file-transfer/releases/download/v1.2.0/CopyFerry-Setup-1.2.0.exe", r.AssetUrl(r.SetupName));
         Assert.Null(Updater.FromTagUrl(new Uri("https://github.com/o/r/releases"))); // no release yet
     }
 

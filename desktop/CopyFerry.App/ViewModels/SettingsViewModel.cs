@@ -120,13 +120,13 @@ public sealed partial class SettingsViewModel : PageViewModel
                 UpdateStatus = Text.Format("Settings.UpdateReady", r.Version.ToString(3));
                 return;
             }
-            if (WindowsShell.UpdateTarget is not { } exe) { WindowsShell.Open(Updater.ReleasesPage); return; }
+            if (!WindowsShell.CanUpdate) { WindowsShell.Open(Updater.ReleasesPage); return; }
             if (_s.Transfers.All.Any(t => t.IsActive) &&
                 !await Ui.Confirm(Text.Get("Settings.UpdateBusyTitle"), Text.Get("Settings.UpdateBusy"), UpdateButton, Text.Get("Common.Cancel")))
                 return;
-            var file = exe + ".new"; // same folder, so the swap is a rename
-            await Updater.DownloadAsync(Http, _release.AssetUrl(Updater.ExeName), file, new Progress<double>(p => UpdateStatus = Text.Format("Settings.Downloading", (int)(p * 100))));
-            WindowsShell.InstallUpdate(file);
+            var file = Path.Combine(Path.GetTempPath(), _release.SetupName);
+            await Updater.DownloadAsync(Http, _release.AssetUrl(_release.SetupName), file, new Progress<double>(p => UpdateStatus = Text.Format("Settings.Downloading", (int)(p * 100))));
+            WindowsShell.RunSetup(file);
             Application.Current.Shutdown();
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { UpdateStatus = Text.Get("Settings.UpdateOffline"); }

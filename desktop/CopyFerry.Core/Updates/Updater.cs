@@ -6,10 +6,13 @@ namespace CopyFerry.Core.Updates;
 public sealed record Release(Version Version, string Tag)
 {
     public string AssetUrl(string name) => $"{Updater.Repo}/releases/download/{Tag}/{name}";
+
+    /// <summary>The build names the installer after the version, and the tag is "v" plus that version.</summary>
+    public string SetupName => $"CopyFerry-Setup-{Tag.TrimStart('v', 'V')}.exe";
 }
 
 /// <summary>
-/// In-app updates from the latest GitHub release, which carries CopyFerry.exe and CopyFerry.apk.
+/// In-app updates from the latest GitHub release, which carries CopyFerry-Setup-<version>.exe and CopyFerry-<version>.apk.
 /// Uses github.com links, not the API: the API allows 60 calls an hour per IP, which shared IPs use up.
 /// The repo must be public: the apps read it without signing in.
 /// </summary>
@@ -17,7 +20,6 @@ public static class Updater
 {
     public const string Repo = "https://github.com/azahinhasan/copy-ferry-file-transfer";
     public const string ReleasesPage = Repo + "/releases/latest";
-    public const string ExeName = "CopyFerry.exe";
 
     public static HttpClient CreateClient()
     {

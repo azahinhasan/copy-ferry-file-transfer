@@ -18,6 +18,7 @@ Product spec: [docs/SPEC.md](docs/SPEC.md). Wire protocol: [docs/PROTOCOL.md](do
 - Windows 10 22H2 or 11
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) 22.11 or newer (with npm)
+- To build the Windows installer: [Inno Setup 6](https://jrsoftware.org/isdl.php)
 - For Android: [Android Studio](https://developer.android.com/studio) with Android SDK 37 and JDK 17,
   `ANDROID_HOME` set, and a phone (USB debugging on) or an emulator. Use a real phone to test discovery on Wi-Fi.
 
@@ -58,6 +59,7 @@ dotnet run --project desktop/CopyFerry.App
 
 The desktop app runs a local server on port 47820 (or the next free one up to 47829).
 On first start Windows Firewall asks about it: allow **private networks** only, or the phone cannot connect.
+(The installer adds this rule for you; see below.)
 Its data (database, TLS certificate) lives in `%LOCALAPPDATA%\CopyFerry`; delete that folder to start fresh.
 
 **Mobile only:**
@@ -126,16 +128,17 @@ day. Filter by *Sent*, *Received* or *Failed*, or search by name. The eye button
 **Phone background.** *Stay connected in background* keeps receiving while the app is closed; *Connect after restart*
 reconnects when the phone starts. Turn either off to save battery.
 
-**Start with Windows.** *Settings → Start with Windows* (on by default for the installed exe). CopyFerry then opens minimised
+**Start with Windows.** *Settings → Start with Windows* (on by default for the installed app). CopyFerry then opens minimised
 when you sign in. Turn it off there at any time. Builds run from `bin\Debug` or `bin\Release` never turn it on by themselves.
 
 **Updates.** *Settings → Updates → Check for updates* on either app looks at the latest
 [GitHub release](https://github.com/azahinhasan/copy-ferry-file-transfer/releases/latest). If it is newer, the button becomes
 *Update to x.y.z*:
 
-- **PC:** downloads `CopyFerry.exe` next to the running one, swaps it in and restarts. A copy run from `bin\Debug` or
-  `bin\Release` opens the release page instead.
-- **Phone:** downloads `CopyFerry.apk` and opens Android's installer. The first time, Android asks you to allow this app to
+- **PC:** downloads `CopyFerry-Setup-x.y.z.exe`, closes the app and runs the installer with only a progress window, then the
+  app starts again. Settings, pairings and history are kept. A copy run from `bin\Debug` or `bin\Release` opens the
+  release page instead.
+- **Phone:** downloads `CopyFerry-x.y.z.apk` and opens Android's installer. The first time, Android asks you to allow this app to
   install apps; allow it, go back and tap *Update* again.
 
 ## Tests and builds
@@ -148,37 +151,58 @@ cd mobile/android && ./gradlew testDebugUnitTest     # Kotlin engine unit tests
 
 ## Building installable files locally
 
-Both build commands put their result in the **`installable/`** folder at the repo root (ignored by git), so the files are easy to find.
+One command builds everything into the **`installable/`** folder at the repo root (ignored by git):
 
-### Desktop: `CopyFerry.exe`
+```bash
+npm run build          # both of the commands below
+```
+
+Every file name carries the version, read from `<Version>` in `desktop/CopyFerry.App/CopyFerry.App.csproj` and
+`versionName` in `mobile/android/app/build.gradle`. For version 1.0.0:
+
+| File | What it is |
+|---|---|
+| `CopyFerry-Setup-1.0.0.exe` | Windows installer (use this one) |
+| `CopyFerry-1.0.0-portable.exe` | Windows app as one exe that runs from anywhere, without installing |
+| `CopyFerry-1.0.0.apk` | Android app |
+
+### Desktop: installer and portable exe
+
+Needs [Inno Setup 6](https://jrsoftware.org/isdl.php) (or set `ISCC` to the path of `ISCC.exe`).
 
 ```bash
 npm run build:desktop
 ```
 
-This produces **`installable/CopyFerry.exe`**, a single self-contained file that includes the .NET runtime, so the target PC needs nothing installed. Copy it anywhere and double-click it. The first time it runs, Windows asks whether CopyFerry may use the network; allow **private networks**.
+This publishes the app as one self-contained exe (the .NET runtime included), saves it as
+**`CopyFerry-<version>-portable.exe`**, and wraps it in **`CopyFerry-Setup-<version>.exe`** with [`desktop/installer/CopyFerry.iss`](desktop/installer/CopyFerry.iss). The installer:
 
-The same thing without npm:
+- installs for the current user into `%LOCALAPPDATA%\Programs\CopyFerry`, without administrator rights;
+- adds a Start menu entry, an optional desktop shortcut, and an entry in *Settings → Apps* to uninstall it;
+- adds a Windows Firewall rule for **private networks only**, after one administrator prompt (you can untick it);
+- closes a running copy before it replaces the app, and can start the app when it finishes.
+
+The portable exe needs nothing installed: copy it anywhere and double-click it. Windows Firewall asks about it on first
+start; allow **private networks**. It shares its data folder with the installed app, so use one or the other. Its
+*Update* button installs the new version with the installer.
+
+Uninstalling removes the app, its firewall rule and its *Start with Windows* entry. Your settings, pairings and history
+stay in `%LOCALAPPDATA%\CopyFerry`; delete that folder to remove them too. Received files stay in `Downloads\CopyFerry`.
 
 ```bash
-dotnet publish desktop/CopyFerry.App -c Release -r win-x64 --self-contained \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-  -p:EnableCompressionInSingleFile=true -p:DebugType=none -o installable
+CopyFerry-Setup-1.0.0.exe /SILENT        # progress window only, no questions (what in-app updates use)
 ```
-
-For ARM PCs, use `-r win-arm64`. A real per-user installer (Start-menu entry, firewall rule, uninstaller) arrives in M8. Until then the exe is the whole app, and it keeps its data in `%LOCALAPPDATA%\CopyFerry`.
 
 ### Android: APK
 
 ```bash
-npm run build:android          # Windows (runs gradlew.bat)
-cd mobile/android && ./gradlew assembleRelease   # macOS / Linux (APK stays in the Gradle output folder)
+npm run build:android
 ```
 
-This produces **`installable/CopyFerry.apk`** (copied from the Gradle output folder), which includes the JS bundle, so it runs without Metro. Install it on a USB-connected phone with:
+This produces **`installable/CopyFerry-<version>.apk`** (copied from the Gradle output folder), which includes the JS bundle, so it runs without Metro. Install it on a USB-connected phone with:
 
 ```bash
-adb install -r installable/CopyFerry.apk
+adb install -r installable/CopyFerry-1.0.0.apk
 ```
 
 or copy the file to the phone and open it (allow "install unknown apps"). Until M8 the release build is signed with the **debug key**. That's fine for your own devices, but Play Store uploads, and upgrades from a build signed with a different key, need a real signing key.
@@ -189,9 +213,10 @@ The apps read releases without signing in, so **the repo (or at least its releas
 
 1. Raise the version in both apps: `<Version>` in `desktop/CopyFerry.App/CopyFerry.App.csproj` and `versionName` (plus
    `versionCode`) in `mobile/android/app/build.gradle`. Keep them the same, e.g. `1.0.1`.
-2. Build both installable files (above).
-3. On GitHub, create a release with the tag `v1.0.1` and attach `installable/CopyFerry.exe` and `installable/CopyFerry.apk`,
-   with exactly those names. Leave it as a normal release, not a pre-release: the apps only see the latest one.
+2. Run `npm run build`.
+3. On GitHub, create a release with the tag `v1.0.1` ("v" plus the version) and attach `CopyFerry-Setup-1.0.1.exe` and
+   `CopyFerry-1.0.1.apk` with exactly those names, because the apps build the download link from the tag. Attaching
+   `CopyFerry-1.0.1-portable.exe` too is optional. Leave it as a normal release, not a pre-release: the apps only see the latest one.
 
 Phones only accept an APK signed with the same key as the installed app. Release builds use the debug key committed in
 `mobile/android/app/debug.keystore`, so builds from any machine match. Switching to a real key later means one manual reinstall.
