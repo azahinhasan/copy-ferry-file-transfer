@@ -124,6 +124,8 @@
     <sys:String x:Key="Settings.Accept">Accept files</sys:String>
     <sys:String x:Key="Accept.Always">Always</sys:String>
     <sys:String x:Key="Accept.Ask">Ask every time</sys:String>
+    <sys:String x:Key="Settings.AtOnce">Files at once</sys:String>
+    <sys:String x:Key="Settings.AtOnceHint">How many files this PC sends at the same time. The rest wait their turn.</sys:String>
     <sys:String x:Key="Settings.General">General</sys:String>
     <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
     <sys:String x:Key="Settings.StartWithWindowsHint">Opens in the background when you sign in, so your phone can connect.</sys:String>

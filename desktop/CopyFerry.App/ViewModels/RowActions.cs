@@ -130,18 +130,43 @@ public sealed class RowActions(AppServices s)
 
     // ---- Sending (Send page, drops, rows) ----
 
-    public bool Send(IEnumerable<string> paths) => Start(id => s.Transfers.CreateOutgoing(id, paths));
+    /// <summary>Each picked or dropped file (or folder) is its own transfer, so each gets its own row and place in the queue.</summary>
+    public bool Send(IEnumerable<string> paths) => Start(id => paths.Select(p => s.Transfers.CreateOutgoing(id, [p])));
 
-    public bool Send(IEnumerable<(string Path, string Relative)> files, string kind) => Start(id => s.Transfers.CreateOutgoing(id, files), kind);
+    public bool Send(IEnumerable<(string Path, string Relative)> files, string kind) => Start(id => [s.Transfers.CreateOutgoing(id, files)], kind);
 
-    bool Start(Func<string, Transfer?> create, string? kind = null)
+    bool Start(Func<string, IEnumerable<Transfer?>> create, string? kind = null)
     {
         // shortcut: sends to the first connected phone; the device picker for 2 or more (M-07/UC-18) arrives in M7.
         if (s.Connected.FirstOrDefault() is not { } device) return false;
-        if (create(device.Id) is not { } t) return false;
-        Ui.FlyOut(kind ?? FileRowViewModel.KindOf(t.Files[0].Info.RelativePath, t.Files.Count));
-        _ = OfferAsync(t);
+        var list = create(device.Id).OfType<Transfer>().ToList();
+        if (list.Count == 0) return false;
+        Ui.FlyOut(kind ?? FileRowViewModel.KindOf(list[0].Files[0].Info.RelativePath, list.Sum(t => t.Files.Count)));
+        _queue.AddRange(list);
+        Pump();
         return true;
+    }
+
+    // Sends wait here, in order, until fewer than Files at once (Settings) are offered or moving.
+    readonly List<Transfer> _queue = [];
+    bool _pumping;
+
+    void Pump()
+    {
+        if (!_pumping)
+        {
+            _pumping = true;
+            s.Transfers.Changed += () => OnUi(Pump);
+            Prefs.StaticPropertyChanged += (_, e) => { if (e.PropertyName == nameof(Prefs.FilesAtOnce)) Pump(); };
+        }
+        _queue.RemoveAll(t => !t.IsActive); // cancelled or failed while waiting
+        var moving = s.Transfers.All.Count(t => t.Direction == TransferDirection.Outgoing && t.IsActive && !_queue.Contains(t));
+        for (; moving < Prefs.FilesAtOnce && _queue.Count > 0; moving++)
+        {
+            var t = _queue[0];
+            _queue.RemoveAt(0);
+            _ = OfferAsync(t);
+        }
     }
 
     async Task OfferAsync(Transfer t)

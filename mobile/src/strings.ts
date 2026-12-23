@@ -147,6 +147,8 @@ const en = {
   saveFolder: 'Download/CopyFerry',
   open: 'Open',
   acceptFiles: 'Accept files',
+  atOnce: 'Files at once',
+  atOnceHint: 'How many files this phone sends at the same time. The rest wait their turn.',
   acceptAlways: 'Always',
   acceptAsk: 'Ask every time',
   general: 'General',

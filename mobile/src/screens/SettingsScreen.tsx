@@ -16,6 +16,7 @@ export function SettingsScreen() {
   const {mode, setMode} = useTheme();
   const s = useEngine();
   const [accept, setAccept] = usePref('acceptFiles');
+  const [atOnce, setAtOnce] = usePref('parallel');
   const [background, setBackground] = useSwitch('background');
   const [boot, setBoot] = useSwitch('bootConnect');
   const [notify, setNotify] = useSwitch('notifications');
@@ -40,6 +41,9 @@ export function SettingsScreen() {
       <SetRow title={t('saveTo')} hint={t('saveFolder')} right={<Button kind="small" title={t('open')} hint={t('saveFolder')} onPress={() => Engine.openDownloads().catch(() => {})} />} />
       <SetRow wide title={t('acceptFiles')} right={
         <Seg label={t('acceptFiles')} value={accept} onChange={setAccept} options={[{id: 'always', label: t('acceptAlways')}, {id: 'ask', label: t('acceptAsk')}]} />
+      } />
+      <SetRow wide title={t('atOnce')} hint={t('atOnceHint')} right={
+        <Seg label={t('atOnce')} value={atOnce} onChange={setAtOnce} options={['1', '2', '3', '4'].map(id => ({id, label: id}))} />
       } />
 
       <Section>{t('general')}</Section>

@@ -2,7 +2,7 @@
 import {useCallback, useSyncExternalStore} from 'react';
 import {Engine} from './engine';
 
-export type PrefKey = 'hideNames' | 'acceptFiles' | 'notifications' | 'background' | 'bootConnect' | 'clipSync';
+export type PrefKey = 'hideNames' | 'acceptFiles' | 'notifications' | 'background' | 'bootConnect' | 'clipSync' | 'parallel';
 
 const listeners = new Set<() => void>();
 const cache = new Map<PrefKey, string>();

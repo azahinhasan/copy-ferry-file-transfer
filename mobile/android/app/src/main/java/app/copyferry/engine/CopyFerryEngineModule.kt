@@ -244,6 +244,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
   override fun setSetting(key: String, value: String) {
     Settings.set(key, value)
     if (key == Settings.BACKGROUND && value == "on") Engine.ensureService()
+    if (key == Settings.PARALLEL) Engine.transfers.pump()
     Engine.refresh() // notifications and lists pick up hide names
   }
 

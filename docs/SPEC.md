@@ -110,7 +110,7 @@ Errors: `{"code":"DISK_FULL","message":"..."}`. Major version mismatch returns `
 - Check free space before accepting.
 - States: `queued`, `waiting`, `transferring`, `paused`, `verifying`, `done`, `failed`, `cancelled`.
 - After a dropped connection keep the `.part` file 24 h and resume from its size. Retry 3 times, then offer Retry.
-- Two transfers at most at once; files within one transfer go in order.
+- Each picked or dropped file is its own transfer (a folder stays one transfer). The sender queues them in order and moves at most "Files at once" (1 to 4, default 2) at the same time: the PC holds back offers, the phone holds back uploads. Files within one transfer go in order.
 - Progress updates at most 4 per second, with speed and time left.
 - A folder is sent as files with relative paths.
 
@@ -172,6 +172,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 | Files | Save received files to | saveFolder | Downloads\CopyFerry | Folder |
 | Files | Accept files from paired devices | autoAccept | Always | Always, Ask, Ask above 500 MB |
 | Files | If a file name exists | nameConflict | Keep both | Keep both, Replace, Ask |
+| Files | Files at once | parallel | 2 | 1, 2, 3, 4 |
 | Files | Add Send to menu in Explorer | explorerSendTo | On | On, Off |
 | Clipboard | Sync clipboard | clipboardEnabled | On | On, Off |
 | Clipboard | Send copies to phone | clipboardSend | Automatically | Automatically, Only when I click |
@@ -197,6 +198,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 | Files | Save received files to | saveFolder | Download/CopyFerry | Folder |
 | Files | Accept files from paired PCs | autoAccept | Always | Always, Ask, Ask above 500 MB |
 | Files | If a file name exists | nameConflict | Keep both | Keep both, Replace, Ask |
+| Files | Files at once | parallel | 2 | 1, 2, 3, 4 |
 | Clipboard | Sync clipboard | clipboardEnabled | On | On, Off |
 | Clipboard | Apply text from PC | clipboardApply | Automatically | Automatically, Show only |
 | Clipboard | Keep clipboard history | clipboardHistory | 1 day | Off, 1 day, 7 days, 30 days |

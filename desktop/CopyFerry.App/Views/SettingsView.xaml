@@ -65,6 +65,16 @@
                     <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Text="{DynamicResource Settings.Accept}" />
                 </DockPanel>
             </Border>
+            <Border Style="{StaticResource Set}">
+                <DockPanel>
+                    <ContentControl DockPanel.Dock="Right" Margin="14,0,0,0" Tag="AtOnce" Content="{Binding AtOnce}" ContentTemplate="{StaticResource Segments}" Focusable="False"
+                                    AutomationProperties.Name="{DynamicResource Settings.AtOnce}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Label}" Text="{DynamicResource Settings.AtOnce}" />
+                        <TextBlock Style="{StaticResource Help}" Text="{DynamicResource Settings.AtOnceHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
             <TextBlock Style="{StaticResource Section}" Text="{DynamicResource Settings.General}" AutomationProperties.HeadingLevel="Level2" />
             <Border Style="{StaticResource Set}">

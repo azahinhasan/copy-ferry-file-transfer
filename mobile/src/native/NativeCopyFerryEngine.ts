@@ -108,7 +108,7 @@ export interface Spec extends TurboModule {
   answerOffer(id: string, accept: boolean): void;
   /** Opens Android's Downloads list (received files are in Download/CopyFerry). */
   openDownloads(): Promise<void>;
-  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync. */
+  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync, parallel. */
   getSetting(key: string): string;
   setSetting(key: string, value: string): void;
   /** The app came to the front (true) or left it; stops the connection when background is off. */

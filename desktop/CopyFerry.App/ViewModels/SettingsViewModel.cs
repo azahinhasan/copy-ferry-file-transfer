@@ -29,10 +29,13 @@ public sealed partial class SettingsViewModel : PageViewModel
         Accept = [new Choice("always", Text.Get("Accept.Always"), id => Prefs.AskBeforeAccepting = id == "ask"),
                   new Choice("ask", Text.Get("Accept.Ask"), id => Prefs.AskBeforeAccepting = id == "ask")];
         Accept[Prefs.AskBeforeAccepting ? 1 : 0].IsSelected = true;
+        AtOnce = Enumerable.Range(1, Prefs.MaxAtOnce).Select(n => new Choice(n.ToString(), n.ToString(), id => Prefs.FilesAtOnce = int.Parse(id))).ToList();
+        AtOnce[Prefs.FilesAtOnce - 1].IsSelected = true;
     }
 
     public IReadOnlyList<Choice> Themes { get; }
     public IReadOnlyList<Choice> Accept { get; }
+    public IReadOnlyList<Choice> AtOnce { get; }
 
     void SetTheme(string id)
     {

@@ -18,8 +18,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -64,7 +62,7 @@ class TransferItem(
   /** For history: the sent files, or the received files once verified. */
   @Volatile var uris: List<Uri> = emptyList()
   internal var recorded = false
-  val createdAt = System.currentTimeMillis()
+  val createdAt = stamp()
   val active get() = state == "waiting" || state == "transferring"
 
   // Speed for "24 MB/s · 8 s left", smoothed over the publish ticks.
@@ -80,6 +78,12 @@ class TransferItem(
 
   internal var job: Job? = null
   @Volatile internal var call: Call? = null
+
+  private companion object {
+    val last = AtomicLong()
+    /** Rows made in the same millisecond (one pick of many files) still sort in the order they were picked. */
+    fun stamp() = last.updateAndGet { maxOf(it + 1, System.currentTimeMillis()) }
+  }
 }
 
 /** Picked or shared content, ready to offer. */
@@ -112,7 +116,9 @@ class Transfers(
   private val pending = ConcurrentHashMap<String, List<JSONObject>>()
 
   private val items = ConcurrentHashMap<String, TransferItem>()
-  private val slots = Semaphore(2) // two transfers at once (SPEC section 9)
+  // Sends wait here, in order, until fewer than Files at once (Settings) are moving.
+  private val queue = ArrayDeque<Pair<TransferItem, suspend () -> Unit>>()
+  private var running = 0
 
   fun all(): List<TransferItem> = items.values.sortedByDescending { it.createdAt }.take(50)
   fun anyActive() = items.values.any { it.active }
@@ -123,17 +129,29 @@ class Transfers(
 
   // ---- Phone to PC ----
 
-  /** Offers and uploads [uris] (picker, share sheet). Returns how many files were taken. */
+  /** Offers and uploads [uris] (picker, share sheet), one transfer per file, queued. Returns how many files were taken. */
   fun send(pcId: String, uris: List<Uri>): Int {
     val sources = uris.mapNotNull { describe(it) }
-    if (sources.isEmpty()) return 0
-    val first = sources[0].name
-    val item = TransferItem(UUID.randomUUID().toString(), pcId, false, first, sources.size, sources.sumOf { it.size })
-    item.uris = sources.map { it.uri }
-    items[item.id] = item
-    item.job = scope.launch { slots.withPermit { upload(item, sources) } }
-    changed()
+    for (s in sources) {
+      val item = TransferItem(UUID.randomUUID().toString(), pcId, false, s.name, 1, s.size)
+      item.uris = listOf(s.uri)
+      items[item.id] = item
+      synchronized(this) { queue.addLast(item to { upload(item, listOf(s)) }) }
+    }
+    if (sources.isNotEmpty()) { pump(); changed() }
     return sources.size
+  }
+
+  /** Starts queued sends while fewer than Files at once are moving. Also called when that setting changes. */
+  @Synchronized fun pump() {
+    while (running < Settings.parallel && queue.isNotEmpty()) {
+      val (item, work) = queue.removeFirst()
+      if (!item.active) continue // cancelled while waiting
+      running++
+      val job = scope.launch { work() }
+      item.job = job
+      job.invokeOnCompletion { synchronized(this) { running-- }; pump() }
+    }
   }
 
   private suspend fun upload(item: TransferItem, sources: List<Source>) {
@@ -212,7 +230,7 @@ class Transfers(
       reject(item, "DISK_FULL")
       return
     }
-    item.job = scope.launch { slots.withPermit { download(item, files) } }
+    item.job = scope.launch { download(item, files) } // the PC limits how many it offers at once
   }
 
   private fun reject(item: TransferItem, code: String) {
