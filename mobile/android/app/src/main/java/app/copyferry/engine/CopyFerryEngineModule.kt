@@ -2,6 +2,7 @@ package app.copyferry.engine
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
@@ -16,6 +17,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
@@ -81,8 +83,11 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
 
   private var pickCount = 0
 
-  /** Opens the system picker for [kind] and sends what the user picks at once. Resolves with the file count (0 if cancelled). */
-  override fun pickAndSend(kind: String, promise: Promise) {
+  /**
+   * Opens the system picker for [kind]. With [send] it sends what the user picks at once; without, the files wait
+   * in the app's Ready to send list (Settings, After adding files). Resolves with the picked files (empty if cancelled).
+   */
+  override fun pickFiles(kind: String, send: Boolean, promise: Promise) {
     val activity = reactApplicationContext.currentActivity as? ComponentActivity ?: return promise.reject("NO_ACTIVITY", "App is not in front")
     if (Engine.state.value.status != Engine.Status.CONNECTED) return promise.reject("NOT_CONNECTED", "Not connected")
     activity.runOnUiThread {
@@ -91,8 +96,10 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
       val done = { uris: List<Uri> ->
         launcher?.unregister()
         uris.forEach(Engine::keepReadAccess)
-        ConnectionService.sendFiles(activity, uris)
-        promise.resolve(uris.size.toDouble())
+        if (send) ConnectionService.sendFiles(activity, uris)
+        promise.resolve(Arguments.createArray().apply {
+          uris.forEach { u -> pushMap(Arguments.createMap().apply { putString("uri", u.toString()); putString("name", nameOf(u)) }) }
+        })
       }
       val registry = activity.activityResultRegistry
       val media = when (kind) {
@@ -116,6 +123,19 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
       }
     }
   }
+
+  /** Sends files from the Ready to send list. false when not connected or the files cannot be read. */
+  override fun sendPicked(uris: ReadableArray): Boolean {
+    if (Engine.state.value.status != Engine.Status.CONNECTED) return false
+    val list = (0 until uris.size()).mapNotNull { uris.getString(it)?.let(Uri::parse) }
+    return ConnectionService.sendFiles(reactApplicationContext, list)
+  }
+
+  private fun nameOf(uri: Uri): String =
+    runCatching {
+      reactApplicationContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment ?: "file"
 
   override fun cancelTransfer(id: String) = Engine.transfers.cancel(id)
 

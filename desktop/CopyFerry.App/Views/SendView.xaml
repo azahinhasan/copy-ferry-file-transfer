@@ -3,7 +3,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:CopyFerry.App.Controls"
-             xmlns:v="clr-namespace:CopyFerry.App.Views">
+             xmlns:v="clr-namespace:CopyFerry.App.Views"
+             xmlns:s="clr-namespace:CopyFerry.App.Services">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Padding="{DynamicResource PagePadding}">
         <StackPanel>
             <v:Headline x:Name="Headline" Margin="0,0,0,20">
@@ -39,6 +40,49 @@
                 <TextBlock Style="{StaticResource Hint}" Text="{Binding Hint}" VerticalAlignment="Center" Margin="0,0,0,12"
                            AutomationProperties.LiveSetting="Polite" />
             </WrapPanel>
+
+            <!-- Ready to send (Settings, After adding files: Wait for Send). -->
+            <StackPanel Visibility="{Binding HasReady, Converter={StaticResource Vis}}">
+                <TextBlock Style="{StaticResource Section}" Text="{DynamicResource Send.Ready}" AutomationProperties.HeadingLevel="Level2" />
+                <ItemsControl ItemsSource="{Binding Ready}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" MinHeight="52">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" VerticalAlignment="Center" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.RemoveReadyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            AutomationProperties.Name="{DynamicResource Send.RemoveReady}" ToolTip="{DynamicResource Send.RemoveReady}">
+                                        <c:Icon Kind="x" />
+                                    </Button>
+                                    <c:Icon Kind="{Binding Kind}" Foreground="{DynamicResource Muted}" Margin="4,0,12,0" VerticalAlignment="Center" />
+                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource RowTitle}">
+                                                <Setter Property="Text" Value="{Binding Name}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Path=(s:Prefs.HideNames)}" Value="True">
+                                                        <Setter Property="Text" Value="{DynamicResource HiddenName}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel Margin="0,16,0,4">
+                    <Button Style="{StaticResource Fill}" Command="{Binding SendReadyCommand}" Padding="22,0" Margin="0,0,12,12" AutomationProperties.Name="{Binding SendReadyLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Icon Kind="send" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding SendReadyLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ClearReadyCommand}" Padding="22,0" Margin="0,0,0,12" Content="{DynamicResource Send.ClearReady}" />
+                </WrapPanel>
+            </StackPanel>
 
             <TextBlock Style="{StaticResource Section}" Text="{DynamicResource Send.Recent}" AutomationProperties.HeadingLevel="Level2" />
             <ItemsControl ItemsSource="{Binding Recent}" Focusable="False" />

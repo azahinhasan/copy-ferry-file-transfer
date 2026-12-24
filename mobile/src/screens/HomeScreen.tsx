@@ -3,12 +3,13 @@ import React, {useCallback, useEffect, useRef} from 'react';
 import {Linking, StyleSheet, Text, View} from 'react-native';
 import {LayoutAnimationConfig} from 'react-native-reanimated';
 import {FileRow} from '../components/FileRow';
-import {kindOf} from '../components/Icon';
+import {Icon, kindOf} from '../components/Icon';
 import {setFlyTarget, ui} from '../components/Overlay';
-import {Button, Chip, Empty, Screen, Section, Txt} from '../components/ui';
+import {Button, Chip, Empty, IconButton, Screen, Section, Txt} from '../components/ui';
 import {Engine, useEngine} from '../engine';
 import {recentRows, rowCancel, rowMenu, rowPress, useHistory} from '../history';
-import {useSwitch} from '../prefs';
+import {usePref, useSwitch} from '../prefs';
+import {addReady, clearReady, removeReady, useReady} from '../ready';
 import {errorText, t, type StringKey} from '../strings';
 import {type, useColors} from '../theme';
 
@@ -16,6 +17,9 @@ export function HomeScreen() {
   const s = useEngine();
   const {list, hidden} = useHistory();
   const [hide] = useSwitch('hideNames');
+  const [after] = usePref('afterAdding');
+  const ready = useReady();
+  const c = useColors();
   const connected = s.status === 'connected';
   const pc = s.pcs.find(p => p.status === 'connected')?.name ?? s.pcs[0]?.name ?? '';
   const problem = errorText(s.error);
@@ -28,13 +32,21 @@ export function HomeScreen() {
 
   const pick = async () => {
     try {
-      const n = await Engine.pickAndSend('any');
-      const sent = Engine.getState().transfers.find(x => !x.incoming);
-      if (n > 0) ui.fly(sent ? kindOf(sent.name, sent.fileCount) : 'doc', 'out');
+      // Wait for Send: picked files go to Ready to send instead of out at once.
+      const review = after === 'review';
+      const picked = await Engine.pickFiles('any', !review);
+      if (review) addReady(picked);
+      else if (picked.length > 0) ui.fly(kindOf(picked[0].name, picked.length), 'out');
     } catch (e: any) {
       const text = errorText(e?.code ?? 'FAILED', 'err_FAILED');
       if (text) ui.toast(text);
     }
+  };
+
+  const sendReady = () => {
+    if (!Engine.sendPicked(ready.map(f => f.uri))) return ui.toast(t('res_NOT_CONNECTED'));
+    ui.fly(kindOf(ready[0].name, ready.length), 'out');
+    clearReady();
   };
 
   const sendClipboard = async () => {
@@ -62,6 +74,24 @@ export function HomeScreen() {
             <Button kind="small" title={t('tryAgain')} onPress={() => Engine.reconnect()} />
           )}
         </View>
+      ) : null}
+
+      {ready.length > 0 ? (
+        <>
+          <Section>{t('ready')}</Section>
+          {ready.map(f => (
+            <View key={f.uri} style={[styles.ready, {borderBottomColor: c.line}]}>
+              <Icon name={kindOf(f.name)} color={c.muted} />
+              <Txt lines={1} muted={hide} style={styles.flex}>{hide ? t('hiddenName') : f.name}</Txt>
+              <IconButton name="x" label={t('removeReady', {name: hide ? t('hiddenName') : f.name})} onPress={() => removeReady(f.uri)} />
+            </View>
+          ))}
+          <View style={[styles.actions, styles.readyActions]}>
+            <Button kind="fill" icon="send" title={ready.length === 1 ? t('sendReadyOne') : t('sendReady', {count: String(ready.length)})}
+              disabled={!connected} onPress={sendReady} wide />
+            <Button title={t('clearReady')} onPress={clearReady} wide />
+          </View>
+        </>
       ) : null}
 
       <Section>{t('recent')}</Section>
@@ -98,5 +128,7 @@ const styles = StyleSheet.create({
   // The line is as tall as the font, so the g of anything needs room below it, without moving what follows.
   descender: {paddingBottom: 16, marginBottom: -16},
   actions: {gap: 12},
+  ready: {flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth},
+  readyActions: {marginTop: 14},
   offline: {flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12},
 });

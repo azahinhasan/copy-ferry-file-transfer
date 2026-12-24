@@ -1,10 +1,9 @@
 // Settings: Appearance, Files, General, Privacy, Updates, then the paired PC.
 import React, {useState} from 'react';
 import {Linking, StyleSheet, View} from 'react-native';
-import {ui} from '../components/Overlay';
 import {Button, Chip, Screen, Section, Seg, SetRow, Switch, Title} from '../components/ui';
 import {Engine, useEngine} from '../engine';
-import {clearAll} from '../history';
+import {confirmClearAll} from '../history';
 import type {UpdateInfo} from '../native/NativeCopyFerryEngine';
 import {usePref, useSwitch} from '../prefs';
 import {t} from '../strings';
@@ -17,16 +16,13 @@ export function SettingsScreen() {
   const s = useEngine();
   const [accept, setAccept] = usePref('acceptFiles');
   const [atOnce, setAtOnce] = usePref('parallel');
+  const [after, setAfter] = usePref('afterAdding');
   const [background, setBackground] = useSwitch('background');
   const [boot, setBoot] = useSwitch('bootConnect');
   const [notify, setNotify] = useSwitch('notifications');
   const [hide, setHide] = useSwitch('hideNames');
 
-  const clear = async () => {
-    if (await ui.confirm(t('clearTitle'), t('clearBody'), t('clearConfirm'), t('keepIt'))) {
-      clearAll(s.transfers.filter(x => x.state !== 'waiting' && x.state !== 'transferring').map(x => x.id));
-    }
-  };
+  const clear = () => confirmClearAll(s.transfers);
 
   return (
     <Screen>
@@ -41,6 +37,9 @@ export function SettingsScreen() {
       <SetRow title={t('saveTo')} hint={t('saveFolder')} right={<Button kind="small" title={t('open')} hint={t('saveFolder')} onPress={() => Engine.openDownloads().catch(() => {})} />} />
       <SetRow wide title={t('acceptFiles')} right={
         <Seg label={t('acceptFiles')} value={accept} onChange={setAccept} options={[{id: 'always', label: t('acceptAlways')}, {id: 'ask', label: t('acceptAsk')}]} />
+      } />
+      <SetRow wide title={t('afterAdding')} hint={t('afterAddingHint')} right={
+        <Seg label={t('afterAdding')} value={after} onChange={setAfter} options={[{id: 'send', label: t('afterSend')}, {id: 'review', label: t('afterReview')}]} />
       } />
       <SetRow wide title={t('atOnce')} hint={t('atOnceHint')} right={
         <Seg label={t('atOnce')} value={atOnce} onChange={setAtOnce} options={['1', '2', '3', '4'].map(id => ({id, label: id}))} />

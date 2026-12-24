@@ -29,12 +29,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         Accept = [new Choice("always", Text.Get("Accept.Always"), id => Prefs.AskBeforeAccepting = id == "ask"),
                   new Choice("ask", Text.Get("Accept.Ask"), id => Prefs.AskBeforeAccepting = id == "ask")];
         Accept[Prefs.AskBeforeAccepting ? 1 : 0].IsSelected = true;
+        AfterAdding = [new Choice("send", Text.Get("After.Send"), id => Prefs.ReviewFirst = id == "review"),
+                       new Choice("review", Text.Get("After.Review"), id => Prefs.ReviewFirst = id == "review")];
+        AfterAdding[Prefs.ReviewFirst ? 1 : 0].IsSelected = true;
         AtOnce = Enumerable.Range(1, Prefs.MaxAtOnce).Select(n => new Choice(n.ToString(), n.ToString(), id => Prefs.FilesAtOnce = int.Parse(id))).ToList();
         AtOnce[Prefs.FilesAtOnce - 1].IsSelected = true;
     }
 
     public IReadOnlyList<Choice> Themes { get; }
     public IReadOnlyList<Choice> Accept { get; }
+    public IReadOnlyList<Choice> AfterAdding { get; }
     public IReadOnlyList<Choice> AtOnce { get; }
 
     void SetTheme(string id)
@@ -87,14 +91,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>Asks first (SPEC section 14). Files on disk are not touched.</summary>
     [RelayCommand]
-    async Task ClearHistory()
-    {
-        if (!await Ui.Confirm(Text.Get("Settings.ClearTitle"), Text.Get("Settings.ClearBody"), Text.Get("Settings.ClearConfirm"), Text.Get("Settings.ClearKeep")))
-            return;
-        _s.History.Clear();
-        _s.Transfers.ClearFinished();
-        Ui.Toast(Text.Get("Settings.Cleared"));
-    }
+    Task ClearHistory() => RowActions.ConfirmClearAll(_s);
 
     // ---- Updates ----
 

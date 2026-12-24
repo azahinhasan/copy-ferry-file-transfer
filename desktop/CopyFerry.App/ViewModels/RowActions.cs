@@ -128,6 +128,16 @@ public sealed class RowActions(AppServices s)
         s.Transfers.Forget(id);
     }
 
+    /// <summary>Asks first (SPEC section 14), then clears every row that is not still moving. Files on disk are not touched.</summary>
+    public static async Task ConfirmClearAll(AppServices s)
+    {
+        if (!await Ui.Confirm(Text.Get("Settings.ClearTitle"), Text.Get("Settings.ClearBody"), Text.Get("Settings.ClearConfirm"), Text.Get("Settings.ClearKeep")))
+            return;
+        s.History.Clear();
+        s.Transfers.ClearFinished();
+        Ui.Toast(Text.Get("Settings.Cleared"));
+    }
+
     // ---- Sending (Send page, drops, rows) ----
 
     /// <summary>Each picked or dropped file (or folder) is its own transfer, so each gets its own row and place in the queue.</summary>

@@ -172,6 +172,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 | Files | Save received files to | saveFolder | Downloads\CopyFerry | Folder |
 | Files | Accept files from paired devices | autoAccept | Always | Always, Ask, Ask above 500 MB |
 | Files | If a file name exists | nameConflict | Keep both | Keep both, Replace, Ask |
+| Files | After adding files | afterAdding | Send right away | Send right away, Wait for Send (picked or dropped files wait in a Ready to send list with Send and Clear) |
 | Files | Files at once | parallel | 2 | 1, 2, 3, 4 |
 | Files | Add Send to menu in Explorer | explorerSendTo | On | On, Off |
 | Clipboard | Sync clipboard | clipboardEnabled | On | On, Off |
@@ -198,6 +199,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 | Files | Save received files to | saveFolder | Download/CopyFerry | Folder |
 | Files | Accept files from paired PCs | autoAccept | Always | Always, Ask, Ask above 500 MB |
 | Files | If a file name exists | nameConflict | Keep both | Keep both, Replace, Ask |
+| Files | After adding files | afterAdding | Send right away | Send right away, Wait for Send (picked or dropped files wait in a Ready to send list with Send and Clear) |
 | Files | Files at once | parallel | 2 | 1, 2, 3, 4 |
 | Clipboard | Sync clipboard | clipboardEnabled | On | On, Off |
 | Clipboard | Apply text from PC | clipboardApply | Automatically | Automatically, Show only |
@@ -208,7 +210,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 | Privacy | Clear history | clearHistory | Button | Asks to confirm |
 | About | Version, licences, logs | about | Button | Export logs without private content |
 
-Turning off clipboard sync stops both directions for that device. Turning history off deletes stored entries.
+History has a Clear all button that asks first, like Clear history in Settings. Turning off clipboard sync stops both directions for that device. Turning history off deletes stored entries.
 
 ## 15. Data model
 | Table | Fields |

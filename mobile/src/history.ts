@@ -58,6 +58,13 @@ export function removeRow(id: string) {
 }
 
 /** Clear history, with Undo. [finished] are this session's ended transfers. Files stay where they are. */
+/** Asks first, then clears every row that is not still moving (Settings and History). Files stay on disk. */
+export async function confirmClearAll(transfers: TransferState[]) {
+  if (await ui.confirm(t('clearTitle'), t('clearBody'), t('clearConfirm'), t('keepIt'))) {
+    clearAll(transfers.filter(x => x.state !== 'waiting' && x.state !== 'transferring').map(x => x.id));
+  }
+}
+
 export function clearAll(finished: string[]) {
   const ids = [...(store.list ?? []).map(h => h.id), ...finished].filter(id => !store.hidden.has(id));
   ids.forEach(id => store.hidden.add(id));

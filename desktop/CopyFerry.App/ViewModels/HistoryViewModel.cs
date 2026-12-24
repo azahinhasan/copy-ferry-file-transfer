@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Strings;
 using System.Collections.ObjectModel;
 
@@ -7,11 +8,13 @@ namespace CopyFerry.App.ViewModels;
 /// <summary>History (REDESIGN section 5): search, hide names, filters All/Sent/Received/Failed, grouped by day.</summary>
 public sealed partial class HistoryViewModel : PageViewModel
 {
+    readonly AppServices _s;
     readonly RowActions _actions;
     bool _any;
 
     public HistoryViewModel(AppServices s, RowActions actions) : base("Nav.History", "history")
     {
+        _s = s;
         _actions = actions;
         Filters = new[] { "All", "Sent", "Received", "Failed" }.Select(id => new Choice(id, Text.Get($"History.{id}"), _ => Apply())).ToList();
         Filters[0].IsSelected = true;
@@ -31,6 +34,10 @@ public sealed partial class HistoryViewModel : PageViewModel
     /// <summary>Nothing stored at all, or nothing matching the filter and search.</summary>
     public string EmptyTitle => Text.Get(_any ? "History.EmptyTitle" : "History.NoneTitle");
     public string EmptyHint => Text.Get(_any ? "History.EmptyHint" : "History.NoneHint");
+
+    /// <summary>The trash button: every row at once instead of one by one.</summary>
+    [RelayCommand]
+    Task ClearAll() => RowActions.ConfirmClearAll(_s);
 
     partial void OnSearchChanged(string value) => Apply();
 

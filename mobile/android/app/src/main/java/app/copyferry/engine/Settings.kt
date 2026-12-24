@@ -16,10 +16,11 @@ object Settings {
   const val BOOT = "bootConnect"            // on | off: connect after restart
   const val CLIP_SYNC = "clipSync"          // on | off: put the PC's copies on this phone's clipboard
   const val PARALLEL = "parallel"           // 1 to 4: files this phone sends at the same time
+  const val AFTER_ADDING = "afterAdding"    // send | review: picked files go at once, or wait in Ready to send
 
   private val defaults = mapOf(
     THEME to "system", HIDE_NAMES to "off", ACCEPT_FILES to "always", NOTIFICATIONS to "on",
-    BACKGROUND to "on", BOOT to "on", CLIP_SYNC to "on", PARALLEL to "2",
+    BACKGROUND to "on", BOOT to "on", CLIP_SYNC to "on", PARALLEL to "2", AFTER_ADDING to "send",
   )
 
   private lateinit var prefs: SharedPreferences

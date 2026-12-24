@@ -20,16 +20,20 @@ public static class Prefs
         _askBeforeAccepting = store.Get("acceptFiles") == "ask";
         _keepInTray = store.Get("keepInTray") != "off";
         _notifications = store.Get("notifications") != "off";
+        _reviewFirst = store.Get("afterAdding") == "review";
         _filesAtOnce = int.TryParse(store.Get("parallel"), out var n) ? Math.Clamp(n, 1, MaxAtOnce) : 2;
     }
 
-    static bool _hideNames, _askBeforeAccepting, _keepInTray = true, _notifications = true;
+    static bool _hideNames, _askBeforeAccepting, _reviewFirst, _keepInTray = true, _notifications = true;
 
     /// <summary>Blur or replace names in lists and notifications.</summary>
     public static bool HideNames { get => _hideNames; set => Save(ref _hideNames, value, "hideNames", nameof(HideNames)); }
 
     /// <summary>Accept files: Ask every time (false = Always).</summary>
     public static bool AskBeforeAccepting { get => _askBeforeAccepting; set => Save(ref _askBeforeAccepting, value, "acceptFiles", nameof(AskBeforeAccepting), "ask", "always"); }
+
+    /// <summary>After adding files: Wait for Send (false = Send right away). Picked and dropped files wait in Ready to send.</summary>
+    public static bool ReviewFirst { get => _reviewFirst; set => Save(ref _reviewFirst, value, "afterAdding", nameof(ReviewFirst), "review", "send"); }
 
     public static bool KeepInTray { get => _keepInTray; set => Save(ref _keepInTray, value, "keepInTray", nameof(KeepInTray)); }
 

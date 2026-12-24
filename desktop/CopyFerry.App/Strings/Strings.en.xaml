@@ -29,6 +29,12 @@
     <sys:String x:Key="Send.NoDevice">Pair a phone to start</sys:String>
     <sys:String x:Key="Send.Release">Release to send</sys:String>
     <sys:String x:Key="Send.Recent">Recent</sys:String>
+    <sys:String x:Key="Send.Ready">Ready to send</sys:String>
+    <sys:String x:Key="Send.ReadyOne">Send 1 file</sys:String>
+    <sys:String x:Key="Send.ReadyMany">Send {0} files</sys:String>
+    <sys:String x:Key="Send.RemoveReady">Remove from the list</sys:String>
+    <sys:String x:Key="Send.ClearReady">Clear</sys:String>
+    <sys:String x:Key="Send.ReleaseAdd">Release to add</sys:String>
     <sys:String x:Key="Send.EmptyTitle">Nothing sent yet</sys:String>
     <sys:String x:Key="Send.EmptyHint">Choose a file to start.</sys:String>
 
@@ -124,6 +130,11 @@
     <sys:String x:Key="Settings.Accept">Accept files</sys:String>
     <sys:String x:Key="Accept.Always">Always</sys:String>
     <sys:String x:Key="Accept.Ask">Ask every time</sys:String>
+    <sys:String x:Key="Settings.AfterAdding">After adding files</sys:String>
+    <sys:String x:Key="Settings.AfterAddingHint">Wait for Send lets you check the list and press Send.</sys:String>
+    <sys:String x:Key="After.Send">Send right away</sys:String>
+    <sys:String x:Key="After.Review">Wait for Send</sys:String>
+    <sys:String x:Key="History.ClearAll">Clear all history</sys:String>
     <sys:String x:Key="Settings.AtOnce">Files at once</sys:String>
     <sys:String x:Key="Settings.AtOnceHint">How many files this PC sends at the same time. The rest wait their turn.</sys:String>
     <sys:String x:Key="Settings.General">General</sys:String>

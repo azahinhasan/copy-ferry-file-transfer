@@ -11,6 +11,9 @@ export type PcState = {
   lastSeenAt: number;
 };
 
+/** A file picked for Ready to send: a content URI and its display name. */
+export type PickedFile = {uri: string; name: string};
+
 export type TransferState = {
   id: string;
   /** One file name, or the first folder name for several files. */
@@ -83,8 +86,10 @@ export interface Spec extends TurboModule {
   /** true when the codes match: waits for Allow and resolves with the PC name. false cancels and resolves with "". */
   confirmManualPair(accept: boolean): Promise<string>;
   unpair(pcId: string): Promise<void>;
-  /** Opens the system picker: any | photos | videos | media | documents | audio. Sends at once; resolves with the file count. */
-  pickAndSend(kind: string): Promise<number>;
+  /** Opens the system picker: any | photos | videos | media | documents | audio. Sends at once when send is true; resolves with the picked files. */
+  pickFiles(kind: string, send: boolean): Promise<PickedFile[]>;
+  /** Sends files picked earlier (Ready to send). false when not connected or they cannot be read. */
+  sendPicked(uris: string[]): boolean;
   cancelTransfer(id: string): void;
   clearFinished(): void;
   /** Opens a received file (or the Downloads list for several). */
@@ -108,7 +113,7 @@ export interface Spec extends TurboModule {
   answerOffer(id: string, accept: boolean): void;
   /** Opens Android's Downloads list (received files are in Download/CopyFerry). */
   openDownloads(): Promise<void>;
-  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync, parallel. */
+  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync, parallel, afterAdding. */
   getSetting(key: string): string;
   setSetting(key: string, value: string): void;
   /** The app came to the front (true) or left it; stops the connection when background is off. */

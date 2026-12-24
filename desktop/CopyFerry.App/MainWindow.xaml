@@ -106,7 +106,7 @@
         <!-- Drop anywhere: "Release to send". -->
         <Grid x:Name="DropLayer" Margin="10" Background="{DynamicResource Bg}" IsHitTestVisible="False" Visibility="Collapsed">
             <Rectangle Stroke="{DynamicResource Accent}" StrokeThickness="3" StrokeDashArray="3 2" RadiusX="{Binding TopLeft, Source={StaticResource Radius}}" RadiusY="{Binding TopLeft, Source={StaticResource Radius}}" />
-            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="34" FontWeight="ExtraBold" Text="{DynamicResource Send.Release}" />
+            <TextBlock x:Name="DropText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="34" FontWeight="ExtraBold" Text="{DynamicResource Send.Release}" />
         </Grid>
 
         <Canvas x:Name="FlyLayer" IsHitTestVisible="False" />

@@ -67,6 +67,16 @@
             </Border>
             <Border Style="{StaticResource Set}">
                 <DockPanel>
+                    <ContentControl DockPanel.Dock="Right" Margin="14,0,0,0" Tag="AfterAdding" Content="{Binding AfterAdding}" ContentTemplate="{StaticResource Segments}" Focusable="False"
+                                    AutomationProperties.Name="{DynamicResource Settings.AfterAdding}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Label}" Text="{DynamicResource Settings.AfterAdding}" />
+                        <TextBlock Style="{StaticResource Help}" Text="{DynamicResource Settings.AfterAddingHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Set}">
+                <DockPanel>
                     <ContentControl DockPanel.Dock="Right" Margin="14,0,0,0" Tag="AtOnce" Content="{Binding AtOnce}" ContentTemplate="{StaticResource Segments}" Focusable="False"
                                     AutomationProperties.Name="{DynamicResource Settings.AtOnce}" />
                     <StackPanel VerticalAlignment="Center">

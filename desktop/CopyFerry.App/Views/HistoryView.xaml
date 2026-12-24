@@ -12,6 +12,10 @@
                               AutomationProperties.Name="{DynamicResource History.HideNames}" ToolTip="{DynamicResource History.HideNames}">
                     <c:Icon Kind="eye" />
                 </ToggleButton>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Margin="4,0,0,0" Command="{Binding ClearAllCommand}"
+                        AutomationProperties.Name="{DynamicResource History.ClearAll}" ToolTip="{DynamicResource History.ClearAll}">
+                    <c:Icon Kind="trash" />
+                </Button>
                 <TextBox Style="{StaticResource Field}" Tag="{DynamicResource History.Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="{DynamicResource History.Search}" />
             </DockPanel>

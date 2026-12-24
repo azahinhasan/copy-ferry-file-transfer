@@ -4,7 +4,8 @@ import {ActivityIndicator, Pressable, SectionList, StyleSheet, Text, View} from 
 import {FileRow} from '../components/FileRow';
 import {Empty, Field, IconButton, Screen, Section, Title} from '../components/ui';
 import {byDay, filterHistory, savedRow, type HistoryFilter} from '../format';
-import {rowMenu, rowPress, useHistory} from '../history';
+import {useEngine} from '../engine';
+import {confirmClearAll, rowMenu, rowPress, useHistory} from '../history';
 import {useSwitch} from '../prefs';
 import {t, type StringKey} from '../strings';
 import {font, minTarget, radius, useColors} from '../theme';
@@ -14,6 +15,7 @@ const FILTERS: [HistoryFilter, StringKey][] = [['all', 'hAll'], ['sent', 'hSent'
 export function HistoryScreen() {
   const c = useColors();
   const {list} = useHistory();
+  const {transfers} = useEngine();
   const [hide, setHide] = useSwitch('hideNames');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<HistoryFilter>('all');
@@ -25,6 +27,7 @@ export function HistoryScreen() {
       <View style={styles.tools}>
         <Field label={t('search')} placeholder={t('search')} value={search} onChangeText={setSearch} autoCorrect={false} returnKeyType="search" />
         <IconButton name="eye" label={t('hideNames')} active={hide} onPress={() => setHide(!hide)} />
+        <IconButton name="trash" label={t('clearAllHistory')} disabled={!list?.length && !transfers.some(x => x.state !== 'waiting' && x.state !== 'transferring')} onPress={() => confirmClearAll(transfers)} />
       </View>
       <View style={styles.filters} accessibilityRole="radiogroup">
         {FILTERS.map(([id, label]) => {

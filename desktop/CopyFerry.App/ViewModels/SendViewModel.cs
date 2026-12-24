@@ -34,7 +34,7 @@ public sealed partial class SendViewModel : PageViewModel
     public ObservableCollection<FileRowViewModel> Recent { get; } = [];
     public bool HasRecent => Recent.Count > 0;
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PickCommand), nameof(PickFolderCommand), nameof(SendClipboardCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PickCommand), nameof(PickFolderCommand), nameof(SendClipboardCommand), nameof(SendReadyCommand))]
     [NotifyPropertyChangedFor(nameof(Hint))]
     public partial bool CanSend { get; set; }
 
@@ -57,10 +57,55 @@ public sealed partial class SendViewModel : PageViewModel
         if (dialog.ShowDialog() == true) Send(dialog.FolderNames);
     }
 
-    /// <summary>Files or folders from the picker or a drop. No confirmation step.</summary>
+    /// <summary>Files or folders from the picker or a drop: sent at once, or added to Ready to send (Settings, After adding files).</summary>
     public void Send(IEnumerable<string> paths)
     {
-        if (!_actions.Send(paths)) Ui.Toast(Text.Get(_s.Connected.Count == 0 ? "Clip.NotConnected" : "Transfer.MissingAll"));
+        if (!Prefs.ReviewFirst) { SendNow(paths); return; }
+        foreach (var p in paths)
+            if (!Ready.Any(r => r.Path == p)) Ready.Add(new ReadyFile(p));
+        ReadyChanged();
+    }
+
+    bool SendNow(IEnumerable<string> paths)
+    {
+        if (_actions.Send(paths)) return true;
+        Ui.Toast(Text.Get(_s.Connected.Count == 0 ? "Clip.NotConnected" : "Transfer.MissingAll"));
+        return false;
+    }
+
+    // ---- Ready to send ----
+
+    public ObservableCollection<ReadyFile> Ready { get; } = [];
+    public bool HasReady => Ready.Count > 0;
+    public string SendReadyLabel => Ready.Count == 1 ? Text.Get("Send.ReadyOne") : Text.Format("Send.ReadyMany", Ready.Count);
+
+    /// <summary>The list stays when sending fails, so nothing picked is lost.</summary>
+    [RelayCommand(CanExecute = nameof(CanSend))]
+    void SendReady()
+    {
+        if (!SendNow(Ready.Select(r => r.Path).ToList())) return;
+        Ready.Clear();
+        ReadyChanged();
+    }
+
+    [RelayCommand]
+    void RemoveReady(ReadyFile file)
+    {
+        Ready.Remove(file);
+        ReadyChanged();
+    }
+
+    [RelayCommand]
+    void ClearReady()
+    {
+        Ready.Clear();
+        ReadyChanged();
+    }
+
+    void ReadyChanged()
+    {
+        OnPropertyChanged(nameof(HasReady));
+        OnPropertyChanged(nameof(SendReadyLabel));
     }
 
     /// <summary>Sends this PC's clipboard now (also while sync is paused).</summary>
@@ -85,4 +130,11 @@ public sealed partial class SendViewModel : PageViewModel
         }
         while (target.Count > list.Count) target.RemoveAt(target.Count - 1);
     }
+}
+
+/// <summary>A picked or dropped file or folder waiting for Send.</summary>
+public sealed record ReadyFile(string Path)
+{
+    public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
+    public string Kind => FileRowViewModel.KindOf(Path, System.IO.Directory.Exists(Path) ? 2 : 1);
 }

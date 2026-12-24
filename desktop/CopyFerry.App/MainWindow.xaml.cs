@@ -100,6 +100,7 @@ public partial class MainWindow : Window, IUiHost
     {
         var ok = _dialog == null && e.Data.GetDataPresent(DataFormats.FileDrop) && Vm.Send.CanSend;
         e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+        if (ok) DropText.SetResourceReference(TextBlock.TextProperty, Prefs.ReviewFirst ? "Send.ReleaseAdd" : "Send.Release");
         ShowDrop(ok);
         e.Handled = true;
     }
