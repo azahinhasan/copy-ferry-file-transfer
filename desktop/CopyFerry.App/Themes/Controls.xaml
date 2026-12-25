@@ -379,10 +379,11 @@
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="B" Background="Transparent" MinHeight="44" Padding="16,0">
+                    <Border x:Name="B" Background="{TemplateBinding Background}" MinHeight="44" Padding="16,0">
                         <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>

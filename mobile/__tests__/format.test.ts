@@ -2,7 +2,7 @@ import {ago, byDay, filterHistory, historyStatus, percent, size, transferStatus,
 import type {HistoryEntry, TransferState} from '../src/native/NativeCopyFerryEngine';
 
 const tr = (p: Partial<TransferState>): TransferState => ({
-  id: 't', name: 'video.mp4', incoming: false, fileCount: 1, state: 'transferring',
+  id: 't', pcId: 'pc', name: 'video.mp4', incoming: false, fileCount: 1, state: 'transferring',
   done: 0, total: 0, speed: 0, error: '', canOpen: false, asking: false, ...p,
 });
 
@@ -31,7 +31,7 @@ test('failures explain themselves; ages count up', () => {
 describe('history', () => {
   const now = new Date(2026, 11, 22, 15, 0).getTime();
   const h = (p: Partial<HistoryEntry>): HistoryEntry => ({
-    id: 'h', name: 'report.pdf', outgoing: false, state: 'done', fileCount: 1, totalBytes: 2.4 * 1024 ** 2,
+    id: 'h', pcId: 'pc', name: 'report.pdf', outgoing: false, state: 'done', fileCount: 1, totalBytes: 2.4 * 1024 ** 2,
     error: '', finishedAt: now, ...p,
   });
 

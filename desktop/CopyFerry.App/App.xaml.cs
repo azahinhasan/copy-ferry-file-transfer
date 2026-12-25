@@ -88,7 +88,7 @@ public partial class App : Application
                     if (TryData<TransferEndData>(m) is { } end) s.Transfers.RemoteEnded(deviceId, end.TransferId, m.Type == MessageTypes.TransferCancel, end.Code);
                     break;
                 case MessageTypes.ClipboardPush:
-                    if (s.Clipboard.OnRemote(TryData<ClipboardData>(m)) is { } text) Dispatcher.BeginInvoke(() =>
+                    if (s.Clipboard.OnRemote(TryData<ClipboardData>(m), deviceId) is { } text) Dispatcher.BeginInvoke(() =>
                     {
                         ClipboardMonitor.SetText(text);
                         var preview = text.Length > 60 ? text[..60] + "…" : text;

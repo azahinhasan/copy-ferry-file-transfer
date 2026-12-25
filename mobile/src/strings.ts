@@ -40,6 +40,9 @@ const en = {
   connected: 'Connected',
   connecting: 'Connecting…',
   offlineShort: 'Offline',
+  sendTo: 'Send to',
+  inUse: 'in use',
+  manageDevices: 'Manage devices',
 
   // Home. The headline reads "Send anything."
   sendWord: 'Send',

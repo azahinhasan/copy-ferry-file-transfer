@@ -12,6 +12,7 @@ namespace CopyFerry.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     readonly AppServices _s;
+    string? _shownId;
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public MainViewModel(AppServices s)
@@ -67,10 +68,30 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedPage = allow ? Send : Devices;
     }
 
+    /// <summary>Paired devices for the chip's menu, with which one is active.</summary>
+    public IReadOnlyList<(string Id, string Name, bool Connected, bool Active)> DeviceChoices()
+    {
+        var active = _s.Active?.Id;
+        return _s.Devices.List().Select(d => (d.Id, d.Name, _s.Hub.IsConnected(d.Id), d.Id == active)).ToList();
+    }
+
+    /// <summary>Sends now go to this device only (remembered).</summary>
+    public void MakeActive(string id)
+    {
+        _s.Settings.Set(AppServices.ActiveKey, id);
+        Refresh();
+    }
+
     void Refresh()
     {
         var list = _s.Devices.List();
-        var shown = list.FirstOrDefault(d => _s.Hub.IsConnected(d.Id)) ?? list.FirstOrDefault();
+        var shown = _s.Active;
+        if (shown?.Id != _shownId)
+        {
+            _shownId = shown?.Id;
+            Actions.Refilter();
+            Clipboard.Refresh();
+        }
         Chip.HasDevice = shown != null;
         Chip.Connected = shown != null && _s.Hub.IsConnected(shown.Id);
         Chip.Name = shown?.Name ?? Text.Get("Status.NoDevice");

@@ -5,7 +5,7 @@ import Animated, {FadeInUp, LayoutAnimationConfig} from 'react-native-reanimated
 import {Icon} from '../components/Icon';
 import {ui} from '../components/Overlay';
 import {Button, Empty, Field, IconButton, Screen, Section, SetRow, Switch, Title} from '../components/ui';
-import {Engine, useEngine} from '../engine';
+import {activePc, Engine, useEngine} from '../engine';
 import {ago} from '../format';
 import type {ClipState} from '../native/NativeCopyFerryEngine';
 import {useSwitch} from '../prefs';
@@ -17,9 +17,11 @@ export function ClipsScreen() {
   const [text, setText] = useState('');
   const [sync, setSync] = useSwitch('clipSync');
   const [deleted, setDeleted] = useState<Set<string>>(new Set());
-  const connected = s.status === 'connected';
-  const pc = s.pcs.find(p => p.status === 'connected')?.name ?? s.pcs[0]?.name ?? '';
-  const clips = s.clips.filter(x => !deleted.has(x.id));
+  const target = activePc(s);
+  const connected = target?.status === 'connected';
+  const pc = target?.name ?? '';
+  // Only the active PC's clips; older clips without a PC show for every PC.
+  const clips = s.clips.filter(x => !deleted.has(x.id) && (x.pcId === '' || x.pcId === s.active));
   const pinned = clips.filter(x => x.pinned);
   const recent = clips.filter(x => !x.pinned);
 

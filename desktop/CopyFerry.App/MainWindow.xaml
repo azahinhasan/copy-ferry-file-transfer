@@ -39,7 +39,7 @@
 
                     <!-- Device chip: opens Devices. Grey with a still dot when offline. -->
                     <Button x:Name="Chip" DockPanel.Dock="Bottom" DataContext="{Binding Chip}"
-                            Command="{Binding DataContext.ShowDevicesCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            Click="OpenChip"
                             AutomationProperties.Name="{Binding Spoken}" ToolTip="{Binding Spoken}" Cursor="Hand"
                             FocusVisualStyle="{StaticResource FocusRing}">
                         <Button.Template>

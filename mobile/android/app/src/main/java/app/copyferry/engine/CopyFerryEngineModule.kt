@@ -89,7 +89,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
    */
   override fun pickFiles(kind: String, send: Boolean, promise: Promise) {
     val activity = reactApplicationContext.currentActivity as? ComponentActivity ?: return promise.reject("NO_ACTIVITY", "App is not in front")
-    if (Engine.state.value.status != Engine.Status.CONNECTED) return promise.reject("NOT_CONNECTED", "Not connected")
+    if (!Engine.canSend()) return promise.reject("NOT_CONNECTED", "Not connected")
     activity.runOnUiThread {
       val key = "copyferry-pick-${pickCount++}"
       var launcher: ActivityResultLauncher<*>? = null
@@ -126,7 +126,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
 
   /** Sends files from the Ready to send list. false when not connected or the files cannot be read. */
   override fun sendPicked(uris: ReadableArray): Boolean {
-    if (Engine.state.value.status != Engine.Status.CONNECTED) return false
+    if (!Engine.canSend()) return false
     val list = (0 until uris.size()).mapNotNull { uris.getString(it)?.let(Uri::parse) }
     return ConnectionService.sendFiles(reactApplicationContext, list)
   }
@@ -155,6 +155,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
       Engine.history().forEach { h ->
         list.pushMap(Arguments.createMap().apply {
           putString("id", h.id)
+          putString("pcId", h.pcId)
           putString("name", h.name)
           putBoolean("outgoing", h.outgoing)
           putString("state", h.state)
@@ -293,10 +294,12 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
     putString("status", status)
     putString("error", error.orEmpty())
     putInt("historyVersion", historyVersion)
+    putString("active", active.orEmpty())
     putArray("transfers", Arguments.createArray().apply {
       transfers.forEach { t ->
         pushMap(Arguments.createMap().apply {
           putString("id", t.id)
+          putString("pcId", t.pcId)
           putString("name", t.name)
           putBoolean("incoming", t.incoming)
           putInt("fileCount", t.fileCount)
@@ -314,6 +317,7 @@ class CopyFerryEngineModule(context: ReactApplicationContext) : NativeCopyFerryE
       clips.forEach { c ->
         pushMap(Arguments.createMap().apply {
           putString("id", c.id)
+          putString("pcId", c.pcId.orEmpty())
           putString("text", if (c.text.length > 2000) c.text.take(2000) + "…" else c.text) // Copy uses the full text
           putBoolean("fromPc", c.fromPc)
           putDouble("at", c.at.toDouble())

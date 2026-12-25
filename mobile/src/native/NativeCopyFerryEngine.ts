@@ -16,6 +16,7 @@ export type PickedFile = {uri: string; name: string};
 
 export type TransferState = {
   id: string;
+  pcId: string;
   /** One file name, or the first folder name for several files. */
   name: string;
   incoming: boolean;
@@ -35,6 +36,8 @@ export type TransferState = {
 
 export type ClipState = {
   id: string;
+  /** The PC it came from or was sent to; empty for older clips. */
+  pcId: string;
   /** Preview, cut at 2000 characters; copyClip copies the full text. */
   text: string;
   fromPc: boolean;
@@ -47,6 +50,7 @@ export type ClipState = {
 /** A finished transfer (M-11), newest first. */
 export type HistoryEntry = {
   id: string;
+  pcId: string;
   /** One file name, or the first folder name for several files. */
   name: string;
   outgoing: boolean;
@@ -75,6 +79,8 @@ export type EngineState = {
   clips: ClipState[];
   /** Goes up when history changes; reload it with getHistory(). */
   historyVersion: number;
+  /** Id of the PC sends go to: the one picked on the device chip, else the first connected. Empty with none paired. */
+  active: string;
 };
 
 export interface Spec extends TurboModule {
@@ -113,7 +119,7 @@ export interface Spec extends TurboModule {
   answerOffer(id: string, accept: boolean): void;
   /** Opens Android's Downloads list (received files are in Download/CopyFerry). */
   openDownloads(): Promise<void>;
-  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync, parallel, afterAdding. */
+  /** theme, hideNames, acceptFiles, notifications, background, bootConnect, clipSync, parallel, afterAdding, activePc. */
   getSetting(key: string): string;
   setSetting(key: string, value: string): void;
   /** The app came to the front (true) or left it; stops the connection when background is off. */

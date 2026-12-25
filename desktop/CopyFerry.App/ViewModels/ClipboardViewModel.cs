@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using CopyFerry.App.Services;
 using CopyFerry.App.Strings;
 using CopyFerry.Core.Clipboard;
+using CopyFerry.Core.Protocol;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -58,9 +59,10 @@ public sealed partial class ClipboardViewModel : PageViewModel
     /// <summary>Sends text now (also while sync is off). Never queued while offline (SPEC section 10).</summary>
     public static bool SendText(AppServices s, string? text, string device)
     {
-        if (s.Connected.Count == 0) { Ui.Toast(Text.Get("Clip.NotConnected")); return false; }
-        if (s.Clipboard.OnLocalCopy(text, manual: true) is not { } data) { Ui.Toast(Text.Get("Clip.NothingToSend")); return false; }
-        App.Broadcast(s, data);
+        if (s.Target is not { } target) { Ui.Toast(Text.Get("Clip.NotConnected")); return false; }
+        if (s.Clipboard.OnLocalCopy(text, manual: true, target.Id) is not { } data) { Ui.Toast(Text.Get("Clip.NothingToSend")); return false; }
+        // Only the active device; automatic sync still reaches every connected one (App.Broadcast).
+        _ = s.Hub.SendAsync(target.Id, Envelope.Create(MessageTypes.ClipboardPush, data));
         Ui.FlyOut("clip");
         Ui.Toast(Text.Format("Clip.Sent", device));
         return true;
@@ -89,9 +91,11 @@ public sealed partial class ClipboardViewModel : PageViewModel
         });
     }
 
-    void Refresh()
+    /// <summary>Only the active phone's clips (and automatic sync, which went to every phone). Also called when the active phone changes.</summary>
+    public void Refresh()
     {
-        var items = _s.Clipboard.Items.Where(i => !_hidden.Contains(i.Id)).Select(Row).ToList();
+        var active = _s.Active?.Id;
+        var items = _s.Clipboard.Items.Where(i => !_hidden.Contains(i.Id) && (i.DeviceId == null || i.DeviceId == active)).Select(Row).ToList();
         foreach (var gone in _rows.Keys.Except(items.Select(r => r.Item.Id)).ToList()) _rows.Remove(gone);
         SendViewModel.Sync(Pinned, items.Where(r => r.Item.Pinned).ToList());
         SendViewModel.Sync(Recent, items.Where(r => !r.Item.Pinned).ToList());

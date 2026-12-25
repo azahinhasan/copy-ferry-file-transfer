@@ -11,7 +11,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.UUID
 
-data class ClipItem(val id: String, val text: String, val fromPc: Boolean, val at: Long, val pinned: Boolean = false)
+/** [pcId]: the PC it came from or was sent to. */
+data class ClipItem(val id: String, val text: String, val fromPc: Boolean, val at: Long, val pinned: Boolean = false, val pcId: String? = null)
 
 /** Where clips are saved (Room in the app); writes may happen later, off the caller's thread. */
 interface ClipStore {
@@ -69,20 +70,20 @@ class ClipboardSync(
   }
 
   /** The <c>clipboard.push</c> data for [text], recording it as sent. Null when it cannot be sent. */
-  fun outgoing(text: String?): JSONObject? {
+  fun outgoing(text: String?, pcId: String?): JSONObject? {
     if (text.isNullOrEmpty() || text.toByteArray().size > MAX_BYTES) return null
-    remember(text, fromPc = false)
+    remember(text, fromPc = false, pcId)
     return JSONObject().put("text", text).put("hash", hash(text)).put("origin", "phone")
   }
 
   /** Text from the PC: put it on the clipboard (clipboardApply: Automatically). */
-  fun onRemote(data: JSONObject) {
+  fun onRemote(pcId: String, data: JSONObject) {
     val text = data.optString("text")
     if (!applyRemote() || text.isEmpty() || text.toByteArray().size > MAX_BYTES) return
     val h = hash(text)
     if (h == lastAppliedHash) return // the same text twice is applied once
     lastAppliedHash = h
-    remember(text, fromPc = true)
+    remember(text, fromPc = true, pcId)
     Handler(Looper.getMainLooper()).post { put(text) }
   }
 
@@ -111,12 +112,12 @@ class ClipboardSync(
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("CopyFerry", text))
   }
 
-  private fun remember(text: String, fromPc: Boolean) {
+  private fun remember(text: String, fromPc: Boolean, pcId: String?) {
     val item = synchronized(items) {
       // The same text moves to the top instead of repeating, and stays pinned if it was.
       val old = items.firstOrNull { it.text == text }
       if (old != null) { items.remove(old); store?.delete(old.id) }
-      ClipItem(UUID.randomUUID().toString(), text, fromPc, System.currentTimeMillis(), old?.pinned == true).also {
+      ClipItem(UUID.randomUUID().toString(), text, fromPc, System.currentTimeMillis(), old?.pinned == true, pcId).also {
         items.add(0, it)
         prune()
       }

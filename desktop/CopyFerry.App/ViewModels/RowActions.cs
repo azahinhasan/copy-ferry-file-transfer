@@ -25,16 +25,21 @@ public sealed class RowActions(AppServices s)
 
     public bool IsHidden(string id) => _hidden.Contains(id);
 
+    /// <summary>The active phone changed: Send's Recent and History rebuild for it.</summary>
+    public void Refilter() => Changed?.Invoke();
+
     /// <summary>
     /// Every row, newest first: this session's transfers, then history. Rows keep their identity between calls,
     /// so Send and History share them and an animation never plays twice.
     /// </summary>
     public IReadOnlyList<FileRowViewModel> Rows()
     {
+        // Only the active phone's rows: what was sent to it or came from it.
+        var active = s.Active?.Id;
         var live = s.Transfers.All.ToList();
         var liveIds = live.Select(t => t.Id).ToHashSet();
-        var list = live.Select(t => Row(t.Id, () => NewLive(t)))
-            .Concat(s.History.List().Where(e => !liveIds.Contains(e.Id)).Select(e => Row(e.Id, () => new HistoryRowViewModel(this, s, e))))
+        var list = live.Where(t => t.DeviceId == active).Select(t => Row(t.Id, () => NewLive(t)))
+            .Concat(s.History.List().Where(e => !liveIds.Contains(e.Id) && e.DeviceId == active).Select(e => Row(e.Id, () => new HistoryRowViewModel(this, s, e))))
             .ToList();
         foreach (var gone in _rows.Keys.Except(list.Select(r => r.Id)).ToList()) _rows.Remove(gone);
         _started = true;
@@ -95,7 +100,7 @@ public sealed class RowActions(AppServices s)
     /// <summary>Send again and retry: the same files under the same names, to the connected phone.</summary>
     public void SendAgain(FileRowViewModel row)
     {
-        if (s.Connected.Count == 0) { Ui.Toast(Text.Get("Clip.NotConnected")); return; }
+        if (s.Target == null) { Ui.Toast(Text.Get("Clip.NotConnected")); return; }
         var files = row.Files().Where(f => f.Local != null && File.Exists(f.Local)).Select(f => (f.Local!, f.Relative)).ToList();
         if (files.Count == 0 || !Send(files, row.Kind)) { Ui.Toast(Text.Get("Transfer.MissingAll")); return; }
         // A failed attempt makes way for the new one instead of listing both.
@@ -147,8 +152,8 @@ public sealed class RowActions(AppServices s)
 
     bool Start(Func<string, IEnumerable<Transfer?>> create, string? kind = null)
     {
-        // shortcut: sends to the first connected phone; the device picker for 2 or more (M-07/UC-18) arrives in M7.
-        if (s.Connected.FirstOrDefault() is not { } device) return false;
+        // The active device (picked on the sidebar chip), only while it is connected.
+        if (s.Target is not { } device) return false;
         var list = create(device.Id).OfType<Transfer>().ToList();
         if (list.Count == 0) return false;
         Ui.FlyOut(kind ?? FileRowViewModel.KindOf(list[0].Files[0].Info.RelativePath, list.Sum(t => t.Files.Count)));

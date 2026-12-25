@@ -17,3 +17,6 @@ export function useEngine(): EngineState {
   }, []);
   return state;
 }
+
+/** The PC sends go to: the one picked on the device chip, else the first connected (the engine decides). */
+export const activePc = (s: EngineState) => s.pcs.find(p => p.id === s.active) ?? s.pcs[0];

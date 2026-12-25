@@ -14,8 +14,10 @@ const FILTERS: [HistoryFilter, StringKey][] = [['all', 'hAll'], ['sent', 'hSent'
 
 export function HistoryScreen() {
   const c = useColors();
-  const {list} = useHistory();
-  const {transfers} = useEngine();
+  const {list: all} = useHistory();
+  const {transfers, active} = useEngine();
+  // Only the active PC (picked on the device chip).
+  const list = all?.filter(h => h.pcId === active) ?? null;
   const [hide, setHide] = useSwitch('hideNames');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<HistoryFilter>('all');

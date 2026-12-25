@@ -5,7 +5,8 @@ using System.Text;
 namespace CopyFerry.Core.Clipboard;
 
 /// <summary>A clip. Pinned clips stay past the time limit.</summary>
-public sealed record ClipboardItem(string Id, string Text, bool FromPhone, DateTimeOffset At, bool Pinned = false);
+/// <param name="DeviceId">The phone it came from or was sent to; null for automatic sync, which reaches every connected phone.</param>
+public sealed record ClipboardItem(string Id, string Text, bool FromPhone, DateTimeOffset At, bool Pinned = false, string? DeviceId = null);
 
 /// <summary>
 /// Clipboard rules (SPEC section 10) without any Windows code, so they can be tested:
@@ -46,7 +47,7 @@ public sealed class ClipboardService
     /// Text was copied on this PC. Returns what to send, or null to skip: paused, empty, too large, or the
     /// text we just applied from the phone. <paramref name="manual"/> (the Send button) ignores the echo rule and pause.
     /// </summary>
-    public ClipboardData? OnLocalCopy(string? text, bool manual = false)
+    public ClipboardData? OnLocalCopy(string? text, bool manual = false, string? deviceId = null)
     {
         if (string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text) > MaxBytes) return null;
         if (Paused && !manual) return null;
@@ -55,19 +56,19 @@ public sealed class ClipboardService
         {
             if (!manual && hash == _lastHash) return null;
             _lastHash = hash;
-            Remember(text, fromPhone: false);
+            Remember(text, fromPhone: false, deviceId);
         }
         return new ClipboardData(text, hash, "pc");
     }
 
     /// <summary>Text arrived from the phone. Returns the text to put on the Windows clipboard, or null.</summary>
-    public string? OnRemote(ClipboardData? data)
+    public string? OnRemote(ClipboardData? data, string? deviceId = null)
     {
         if (Paused || data?.Text is not { Length: > 0 } text || Encoding.UTF8.GetByteCount(text) > MaxBytes) return null;
         lock (_lock)
         {
             _lastHash = Hash(text); // our clipboard listener will see this text next: do not send it back
-            Remember(text, fromPhone: true);
+            Remember(text, fromPhone: true, deviceId);
         }
         return text;
     }
@@ -98,12 +99,12 @@ public sealed class ClipboardService
         Changed?.Invoke();
     }
 
-    void Remember(string text, bool fromPhone)
+    void Remember(string text, bool fromPhone, string? deviceId)
     {
         // The same text moves to the top instead of repeating, and stays pinned if it was.
         var old = _items.FirstOrDefault(i => i.Text == text);
         if (old != null) { _items.Remove(old); _store?.Delete(old.Id); }
-        var item = new ClipboardItem(Guid.NewGuid().ToString(), text, fromPhone, time.GetLocalNow(), old?.Pinned == true);
+        var item = new ClipboardItem(Guid.NewGuid().ToString(), text, fromPhone, time.GetLocalNow(), old?.Pinned == true, deviceId);
         _items.Insert(0, item);
         _store?.Save(item);
         Prune();

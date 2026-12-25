@@ -105,6 +105,8 @@ data class ClipEntity(
   val fromPc: Boolean,
   val at: Long,
   val pinned: Boolean,
+  /** The PC it came from or was sent to (null for clips saved before version 4). */
+  val pcId: String? = null,
 )
 
 @Dao
@@ -122,7 +124,7 @@ interface ClipDao {
   suspend fun prune(before: Long)
 }
 
-@Database(entities = [PcEntity::class, HistoryEntity::class, ClipEntity::class], version = 3, exportSchema = false)
+@Database(entities = [PcEntity::class, HistoryEntity::class, ClipEntity::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
   abstract fun pcs(): PcDao
   abstract fun history(): HistoryDao
@@ -150,7 +152,14 @@ abstract class AppDb : RoomDatabase() {
       }
     }
 
+    /** Keeps everything; clips remember their PC, so lists can show one PC at a time. */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `clipboard_items` ADD COLUMN `pcId` TEXT")
+      }
+    }
+
     fun create(context: Context): AppDb =
-      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+      Room.databaseBuilder(context, AppDb::class.java, "copyferry.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
   }
 }

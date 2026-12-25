@@ -113,6 +113,8 @@ Errors: `{"code":"DISK_FULL","message":"..."}`. Major version mismatch returns `
 - Each picked or dropped file is its own transfer (a folder stays one transfer). The sender queues them in order and moves at most "Files at once" (1 to 4, default 2) at the same time: the PC holds back offers, the phone holds back uploads. Files within one transfer go in order.
 - Progress updates at most 4 per second, with speed and time left.
 - A folder is sent as files with relative paths.
+- Sends go to the **active device**. With two or more paired devices, the device chip (desktop sidebar, phone Home) opens a list to pick it; the choice is saved (activeDevice on the PC, activePc on the phone). Until one is picked it is the first connected device. When the active device is offline nothing is sent elsewhere. Automatic clipboard sync still reaches every connected device; Send clipboard goes to the active one.
+- Recent, History and Clipboard show only the active device: what was sent to it or came from it. Clips from automatic sync on the PC (sent to every phone), and phone clips saved before this change, show for every device.
 
 ## 10. Clipboard rules
 - Plain text and links, up to 1 MB. Larger: offer to send it as a `.txt` file.

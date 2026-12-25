@@ -69,6 +69,8 @@ object Engine {
     val seq: Long = 0,
     /** Goes up whenever history changes, so the History screen knows to reload it. */
     val historyVersion: Int = 0,
+    /** The PC sends go to (see activeId). */
+    val active: String? = null,
   )
 
   private lateinit var app: Context
@@ -106,7 +108,7 @@ object Engine {
     db = AppDb.create(app)
     transfers = Transfers(app, scope, { connections[it] }, ::onTransfersChanged, { Notifications.received(app, it) }, { Notifications.asked(app, it) })
     clipboard = ClipboardSync(app, clipStore, { Settings.clipSync }, ::publish)
-    scope.launch { clipboard.load(db.clips().all().map { ClipItem(it.id, it.text, it.fromPc, it.at, it.pinned) }) }
+    scope.launch { clipboard.load(db.clips().all().map { ClipItem(it.id, it.text, it.fromPc, it.at, it.pinned, it.pcId) }) }
     scope.launch {
       val before = System.currentTimeMillis() - HISTORY_DAYS * 86_400_000L
       val old = db.history().older(before)
@@ -143,7 +145,7 @@ object Engine {
 
   /** Clips are written to Room off the caller's thread. */
   private val clipStore = object : ClipStore {
-    override fun save(item: ClipItem) { scope.launch { db.clips().upsert(ClipEntity(item.id, item.text, item.fromPc, item.at, item.pinned)) } }
+    override fun save(item: ClipItem) { scope.launch { db.clips().upsert(ClipEntity(item.id, item.text, item.fromPc, item.at, item.pinned, item.pcId)) } }
     override fun delete(id: String) { scope.launch { db.clips().delete(id) } }
     override fun prune(before: Long) { scope.launch { db.clips().prune(before) } }
   }
@@ -185,9 +187,15 @@ object Engine {
 
   // ---- Files and clipboard (SPEC sections 9 and 10) ----
 
-  // shortcut: sends to the first connected PC; the device picker for 2 or more (M-07, UC-18) arrives in M7.
-  private fun target(): PcConnection? = pcs.firstOrNull { links[it.id] == LinkState.CONNECTED }?.let { connections[it.id] }
-  private fun targetId(): String? = pcs.firstOrNull { links[it.id] == LinkState.CONNECTED }?.id
+  /** The PC picked on the device chip, else the first connected, else the first paired. */
+  private fun activeId(): String? =
+    pcs.firstOrNull { it.id == Settings.get(Settings.ACTIVE_PC) }?.id
+      ?: pcs.firstOrNull { links[it.id] == LinkState.CONNECTED }?.id ?: pcs.firstOrNull()?.id
+
+  /** Where files and Send clipboard go: the active PC while it is connected. Never another PC. */
+  private fun targetId(): String? = activeId()?.takeIf { links[it] == LinkState.CONNECTED }
+  private fun target(): PcConnection? = targetId()?.let { connections[it] }
+  fun canSend() = targetId() != null
 
   /** Picker or share sheet. Returns how many files will go, or throws [PairingException] NOT_CONNECTED. */
   fun sendFiles(uris: List<Uri>): Int {
@@ -248,8 +256,9 @@ object Engine {
 
   /** SENT, NOT_CONNECTED or NOTHING_TO_SEND. Offline items are never queued (SPEC section 10). */
   fun sendText(text: String?): String {
-    val c = target() ?: return "NOT_CONNECTED"
-    val data = clipboard.outgoing(text) ?: return "NOTHING_TO_SEND"
+    val id = targetId() ?: return "NOT_CONNECTED"
+    val c = connections[id] ?: return "NOT_CONNECTED"
+    val data = clipboard.outgoing(text, id) ?: return "NOTHING_TO_SEND"
     return if (c.send(Envelope.create(MessageTypes.CLIPBOARD_PUSH, data))) "SENT" else "NOT_CONNECTED"
   }
 
@@ -343,7 +352,7 @@ object Engine {
 
     override fun onMessage(pcId: String, message: Envelope) {
       when (message.type) {
-        MessageTypes.CLIPBOARD_PUSH -> clipboard.onRemote(message.data)
+        MessageTypes.CLIPBOARD_PUSH -> clipboard.onRemote(pcId, message.data)
         MessageTypes.TRANSFER_OFFER -> transfers.onOffer(pcId, message.data)
         MessageTypes.TRANSFER_CANCEL, MessageTypes.TRANSFER_FAILED -> transfers.onRemoteEnd(message.type, message.data)
       }
@@ -371,7 +380,7 @@ object Engine {
       status != Status.CONNECTED && certChanged.values.any { it } -> "CERT_CHANGED"
       else -> null
     }
-    _state.value = State(status, list, error, transfers.all(), clipboard.all(), _state.value.seq + 1, historyVersion)
+    _state.value = State(status, list, error, transfers.all(), clipboard.all(), _state.value.seq + 1, historyVersion, activeId())
   }
 
   /** Android 17 (API 37) gates LAN access behind a runtime permission (SPEC section 11). */

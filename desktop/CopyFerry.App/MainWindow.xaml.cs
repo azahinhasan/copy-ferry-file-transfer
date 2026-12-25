@@ -1,5 +1,6 @@
 using CopyFerry.App.Controls;
 using CopyFerry.App.Services;
+using CopyFerry.App.Strings;
 using CopyFerry.App.Themes;
 using CopyFerry.App.ViewModels;
 using System.ComponentModel;
@@ -92,6 +93,39 @@ public partial class MainWindow : Window, IUiHost
             CloseDialog(null, false);
             e.Handled = true;
         }
+    }
+
+    // ---- Device chip: with 2 or more paired devices, pick the one sends go to ----
+
+    void OpenChip(object sender, RoutedEventArgs e)
+    {
+        var list = Vm.DeviceChoices();
+        if (list.Count <= 1) { Vm.SelectedPage = Vm.Devices; return; }
+        // As wide as the chip (170 at least, for the narrow rail), and it slides up as it opens.
+        var menu = new ContextMenu { PlacementTarget = Chip, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, Width = Math.Max(Chip.ActualWidth, 170) };
+        menu.Opened += (_, _) => Motion.Rise(menu, 10, 220);
+        foreach (var d in list)
+        {
+            var state = Text.Get(d.Connected ? "Status.Connected" : "Status.Offline");
+            // Name over status, like the chip, so long names fit the chip's width.
+            var row = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+            var name = new TextBlock { Text = d.Name, TextTrimming = TextTrimming.CharacterEllipsis };
+            row.Children.Add(name);
+            var muted = new TextBlock { Text = state, FontSize = 12, FontWeight = FontWeights.Normal };
+            muted.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            row.Children.Add(muted);
+            var item = new MenuItem { Header = row };
+            // The active device is highlighted: tinted row, name in the accent colour.
+            if (d.Active) { item.SetResourceReference(BackgroundProperty, "Tint"); name.SetResourceReference(TextBlock.ForegroundProperty, "Accent"); }
+            AutomationProperties.SetName(item, d.Active ? Text.Format("Chip.Active", d.Name) + ", " + state : d.Name + ", " + state);
+            var id = d.Id;
+            item.Click += (_, _) => Vm.MakeActive(id);
+            menu.Items.Add(item);
+        }
+        var manage = new MenuItem { Header = Text.Get("Chip.Manage") };
+        manage.Click += (_, _) => Vm.SelectedPage = Vm.Devices;
+        menu.Items.Add(manage);
+        menu.IsOpen = true;
     }
 
     // ---- Drop anywhere ----

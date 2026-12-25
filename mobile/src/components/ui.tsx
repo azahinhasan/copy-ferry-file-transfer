@@ -6,7 +6,9 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
-import {useEngine} from '../engine';
+import {activePc, Engine, useEngine} from '../engine';
+import type {PcState} from '../native/NativeCopyFerryEngine';
+import {ui} from './Overlay';
 import {t} from '../strings';
 import {font, minTarget, radius, timing, type, useColors} from '../theme';
 import {Icon, type IconName} from './Icon';
@@ -214,14 +216,26 @@ export function Chip({onPress}: {onPress?: () => void}) {
   const c = useColors();
   const s = useEngine();
   const nav = useNavigation<{navigate: (r: 'Devices') => void}>();
-  const pc = s.pcs.find(p => p.status === 'connected') ?? s.pcs[0];
+  const pc = activePc(s);
   const on = pc?.status === 'connected';
-  const state = !pc ? '' : on ? t('connected') : pc.status === 'connecting' ? t('connecting') : t('offlineShort');
+  const stateOf = (p: PcState) => (p.status === 'connected' ? t('connected') : p.status === 'connecting' ? t('connecting') : t('offlineShort'));
+  const state = pc ? stateOf(pc) : '';
+  // With 2 or more paired PCs, the chip picks the one sends go to.
+  const open = () => {
+    if (s.pcs.length <= 1) return nav.navigate('Devices');
+    ui.menu(t('sendTo'), [
+      ...s.pcs.map(p => ({
+        label: `${p.name} · ${stateOf(p)}${p.id === pc?.id ? ` · ${t('inUse')}` : ''}`,
+        onPress: () => Engine.setSetting('activePc', p.id),
+      })),
+      {label: t('manageDevices'), onPress: () => nav.navigate('Devices')},
+    ]);
+  };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${pc?.name ?? ''}, ${state}`}
-      onPress={onPress ?? (() => nav.navigate('Devices'))}
+      onPress={onPress ?? open}
       style={({pressed}) => [styles.chip, {borderColor: pressed ? c.muted : c.line}]}>
       <View style={[styles.chipIcon, {backgroundColor: c.tint}]}><Icon name="pc" color={c.accent} /></View>
       <View style={styles.flexShrink}>

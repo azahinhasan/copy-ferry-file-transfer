@@ -69,7 +69,7 @@ public sealed partial class SendViewModel : PageViewModel
     bool SendNow(IEnumerable<string> paths)
     {
         if (_actions.Send(paths)) return true;
-        Ui.Toast(Text.Get(_s.Connected.Count == 0 ? "Clip.NotConnected" : "Transfer.MissingAll"));
+        Ui.Toast(Text.Get(_s.Target == null ? "Clip.NotConnected" : "Transfer.MissingAll"));
         return false;
     }
 
