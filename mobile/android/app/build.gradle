@@ -83,9 +83,9 @@ android {
         applicationId "app.copyferry"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
+        versionCode 3
         // Bump before each GitHub release; the in-app update compares it with the release tag (v1.0.1).
-        versionName "1.0.1"
+        versionName "1.1.0"
     }
     signingConfigs {
         debug {

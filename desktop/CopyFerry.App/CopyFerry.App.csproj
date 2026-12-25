@@ -30,7 +30,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>CopyFerry</AssemblyName>
     <!-- Bump before each GitHub release; the in-app update compares it with the release tag (v1.0.1). -->
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Product>Copy Ferry Local File Transfer</Product>
     <AssemblyTitle>Copy Ferry Local File Transfer</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
