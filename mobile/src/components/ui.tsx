@@ -211,7 +211,7 @@ export function Empty(props: {icon: IconName; title: string; hint: string}) {
   );
 }
 
-/** The paired PC and its state. Opens Devices. Grey with a still dot when offline. */
+/** The active PC and its state. Opens Devices, or with 2 or more PCs the Send to sheet. Grey with a still dot when offline. */
 export function Chip({onPress}: {onPress?: () => void}) {
   const c = useColors();
   const s = useEngine();
@@ -219,10 +219,14 @@ export function Chip({onPress}: {onPress?: () => void}) {
   const pc = activePc(s);
   const on = pc?.status === 'connected';
   const stateOf = (p: PcState) => (p.status === 'connected' ? t('connected') : p.status === 'connecting' ? t('connecting') : t('offlineShort'));
-  const state = pc ? stateOf(pc) : '';
-  // With 2 or more paired PCs, the chip picks the one sends go to.
+  // Files moving (or waiting their turn): the active PC stays put until they finish.
+  const busy = s.transfers.some(x => x.state === 'waiting' || x.state === 'transferring');
+  const state = !pc ? '' : busy ? t('transferring') : stateOf(pc);
+  // With 2 or more paired PCs, the chip picks the one sends go to, and says so.
+  const many = s.pcs.length > 1;
   const open = () => {
     if (s.pcs.length <= 1) return nav.navigate('Devices');
+    if (busy) return ui.toast(t('switchBusy'));
     ui.menu(t('sendTo'), [
       ...s.pcs.map(p => ({
         label: `${p.name} · ${stateOf(p)}${p.id === pc?.id ? ` · ${t('inUse')}` : ''}`,
@@ -235,6 +239,7 @@ export function Chip({onPress}: {onPress?: () => void}) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${pc?.name ?? ''}, ${state}`}
+      accessibilityHint={many && !busy ? t('switchPcHint') : undefined}
       onPress={onPress ?? open}
       style={({pressed}) => [styles.chip, {borderColor: pressed ? c.muted : c.line}]}>
       <View style={[styles.chipIcon, {backgroundColor: c.tint}]}><Icon name="pc" color={c.accent} /></View>
@@ -242,9 +247,10 @@ export function Chip({onPress}: {onPress?: () => void}) {
         <Text numberOfLines={1} style={[font.semi, {color: c.text}]}>{pc?.name}</Text>
         <View style={styles.rowCenter}>
           <Dot on={on} />
-          <Text style={[type.small, {color: c.muted}]}>{state}</Text>
+          <Text numberOfLines={1} style={[type.small, styles.flexShrink, {color: c.muted}]}>{many && !busy ? `${state} · ${t('tapToSwitch')}` : state}</Text>
         </View>
       </View>
+      {many && !busy ? <Icon name="chevron" color={c.muted} /> : null}
     </Pressable>
   );
 }

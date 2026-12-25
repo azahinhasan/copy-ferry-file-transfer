@@ -101,6 +101,8 @@ public partial class MainWindow : Window, IUiHost
     {
         var list = Vm.DeviceChoices();
         if (list.Count <= 1) { Vm.SelectedPage = Vm.Devices; return; }
+        // Sends and lists follow the active device, so it stays put while files move.
+        if (Vm.IsBusy) { Ui.Toast(Text.Get("Chip.Busy")); return; }
         // As wide as the chip (170 at least, for the narrow rail), and it slides up as it opens.
         var menu = new ContextMenu { PlacementTarget = Chip, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, Width = Math.Max(Chip.ActualWidth, 170) };
         menu.Opened += (_, _) => Motion.Rise(menu, 10, 220);

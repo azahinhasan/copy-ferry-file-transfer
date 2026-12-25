@@ -32,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
         // Store and hub events arrive on server threads.
         s.Devices.Changed += () => RowActions.OnUi(Refresh);
         s.Hub.Changed += () => RowActions.OnUi(Refresh);
+        s.Transfers.Changed += () => RowActions.OnUi(Refresh); // chip shows Transferring while files move
         s.Pairing.Requested += r => RowActions.OnUi(() => _ = AskAllow(r));
         Refresh();
     }
@@ -68,6 +69,9 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedPage = allow ? Send : Devices;
     }
 
+    /// <summary>Files are moving (or waiting their turn): the active device cannot change until they finish.</summary>
+    public bool IsBusy => _s.Transfers.All.Any(t => t.IsActive);
+
     /// <summary>Paired devices for the chip's menu, with which one is active.</summary>
     public IReadOnlyList<(string Id, string Name, bool Connected, bool Active)> DeviceChoices()
     {
@@ -95,7 +99,7 @@ public sealed partial class MainViewModel : ObservableObject
         Chip.HasDevice = shown != null;
         Chip.Connected = shown != null && _s.Hub.IsConnected(shown.Id);
         Chip.Name = shown?.Name ?? Text.Get("Status.NoDevice");
-        Chip.StateText = Text.Get(shown == null ? "Status.PairHint" : Chip.Connected ? "Status.Connected" : "Status.Offline");
+        Chip.StateText = Text.Get(shown == null ? "Status.PairHint" : IsBusy ? "Status.Transferring" : Chip.Connected ? "Status.Connected" : "Status.Offline");
         Send.CanSend = Chip.Connected;
         Send.RefreshHint();
         Clipboard.CanSend = Chip.Connected;

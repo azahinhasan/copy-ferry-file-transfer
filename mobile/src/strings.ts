@@ -41,6 +41,10 @@ const en = {
   connecting: 'Connecting…',
   offlineShort: 'Offline',
   sendTo: 'Send to',
+  tapToSwitch: 'tap to switch',
+  transferring: 'Transferring…',
+  switchBusy: 'Files are moving. You can switch PCs when they finish.',
+  switchPcHint: 'Choose which paired PC to send to',
   inUse: 'in use',
   manageDevices: 'Manage devices',
 
