@@ -10,6 +10,7 @@ using CopyFerry.Core.Security;
 using CopyFerry.Core.Storage;
 using CopyFerry.Core.Transfers;
 using CopyFerry.Server;
+using CopyFerry.Server.Network;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -20,6 +21,7 @@ namespace CopyFerry.App;
 public partial class App : Application
 {
     CopyFerryServer? _server;
+    Discovery? _discovery;
     Mutex? _instance;
     ClipboardMonitor? _clipboard;
     Tray? _tray;
@@ -59,7 +61,8 @@ public partial class App : Application
             return;
         }
 
-        var services = new AppServices(settings, devices, pairing, hub, transfers, history, clipboard, CertificateStore.Fingerprint(cert), _server.Port);
+        var services = new AppServices(settings, devices, pairing, hub, transfers, history, clipboard, CertificateStore.Fingerprint(cert), _server.Port,
+            _discovery = Discovery.TryStart(hub.PcId, _server.Port));
         var window = new MainWindow(new MainViewModel(services));
         MainWindow = window;
         _tray = new Tray(window);
@@ -191,6 +194,7 @@ public partial class App : Application
         // Stop Kestrel so the port is freed; bounded so a stuck connection cannot hang exit.
         _clipboard?.Dispose();
         _tray?.Dispose();
+        _discovery?.Dispose();
         _server?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
         base.OnExit(e);
     }

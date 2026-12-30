@@ -39,6 +39,8 @@
                 </Button>
                 <TextBlock Style="{StaticResource Hint}" Text="{Binding Hint}" VerticalAlignment="Center" Margin="0,0,0,12"
                            AutomationProperties.LiveSetting="Polite" />
+                <Button Style="{StaticResource Small}" Margin="14,0,0,12" VerticalAlignment="Center" Content="{DynamicResource Send.Reconnect}"
+                        Command="{Binding ReconnectCommand}" Visibility="{Binding CanReconnect, Converter={StaticResource Vis}}" />
             </WrapPanel>
 
             <!-- Ready to send (Settings, After adding files: Wait for Send). -->

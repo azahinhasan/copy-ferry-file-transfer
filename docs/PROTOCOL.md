@@ -86,6 +86,19 @@ Close reasons the PC uses:
 
 A phone that sends `device.unpair` is removed from the PC at once and the connection closes.
 
+## Discovery
+Finds a paired PC again when its LAN address changed. Plain ASCII datagrams over UDP, no JSON:
+
+| Datagram | Sent by | To | Meaning |
+|---|---|---|---|
+| `COPYFERRY?<pcId>` | Phone | Broadcast `255.255.255.255`, the PC's port (default 47820) | Where is this PC? |
+| `COPYFERRY!<pcId>` | PC | The asking phone (unicast), or broadcast to port 47820 as an announcement | This PC is at the sender's address |
+
+- The PC answers only a question that carries its own id, so it stays silent to devices that never paired with it.
+- The PC announces itself when it starts, when its address changes, and when the user presses Reconnect.
+- The phone asks when every known address has failed, and when the user taps Try again. On an answer for a PC that is not connected, it retries at once with the sender's address first.
+- **Nothing here is trusted.** The address is only a hint where to open the control WebSocket; the certificate pin and the device secret are checked exactly as for any other address. A forged answer can only make one attempt fail.
+
 ## File transfers
 
 All transfer endpoints need the authentication headers. A device sees only its own transfers (`404 NOT_FOUND` otherwise).

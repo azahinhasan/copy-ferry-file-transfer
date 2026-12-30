@@ -1,6 +1,7 @@
 package app.copyferry.engine
 
 import app.copyferry.engine.net.Backoff
+import app.copyferry.engine.net.Discovery
 import app.copyferry.engine.net.Envelope
 import app.copyferry.engine.net.MessageTypes
 import app.copyferry.engine.net.Pinning
@@ -17,11 +18,40 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 
 /** Unit tests from SPEC section 19, against the fixtures the desktop tests use too. */
 class EngineLogicTest {
   // Gradle runs unit tests from the module folder: mobile/android/app.
   private val fixtures = File("../../../shared/fixtures")
+
+  /** A stand-in PC on loopback: the phone's question arrives, and the PC's answer comes back with the PC's address. */
+  @Test fun discovery_asks_and_hears_where_the_pc_is() {
+    val loopback = InetAddress.getLoopbackAddress()
+    val pc = DatagramSocket(0, loopback).apply { soTimeout = 3000 }
+    val heard = LinkedBlockingQueue<Pair<String, String>>()
+    val scope = CoroutineScope(Dispatchers.IO)
+    val discovery = Discovery(listenPort = 0) { id, address -> heard.add(id to address) }
+    try {
+      discovery.start(scope)
+      discovery.ask(scope, "pc-1", pc.localPort, loopback)
+      val question = DatagramPacket(ByteArray(64), 64)
+      pc.receive(question)
+      assertEquals("COPYFERRY?pc-1", String(question.data, 0, question.length))
+      val answer = "COPYFERRY!pc-1".toByteArray()
+      pc.send(DatagramPacket(answer, answer.size, question.address, question.port))
+      assertEquals("pc-1" to "127.0.0.1", heard.poll(3, TimeUnit.SECONDS))
+    } finally {
+      discovery.stop(); pc.close(); scope.cancel()
+    }
+  }
 
   @Test fun every_ws_fixture_parses_and_type_matches_file_name() {
     val files = File(fixtures, "ws").listFiles { f -> f.extension == "json" }!!

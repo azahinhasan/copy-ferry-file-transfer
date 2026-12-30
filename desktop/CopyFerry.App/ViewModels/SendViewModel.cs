@@ -35,13 +35,28 @@ public sealed partial class SendViewModel : PageViewModel
     public bool HasRecent => Recent.Count > 0;
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PickCommand), nameof(PickFolderCommand), nameof(SendClipboardCommand), nameof(SendReadyCommand))]
-    [NotifyPropertyChangedFor(nameof(Hint))]
+    [NotifyPropertyChangedFor(nameof(Hint), nameof(CanReconnect))]
     public partial bool CanSend { get; set; }
 
     /// <summary>"or drop files anywhere", or why sending is off.</summary>
     public string Hint => Text.Get(CanSend ? "Send.DropHint" : Chip.HasDevice ? "Send.Offline" : "Send.NoDevice");
 
-    public void RefreshHint() => OnPropertyChanged(nameof(Hint));
+    public void RefreshHint()
+    {
+        OnPropertyChanged(nameof(Hint));
+        OnPropertyChanged(nameof(CanReconnect));
+    }
+
+    /// <summary>A phone is paired but shows offline: offer Reconnect.</summary>
+    public bool CanReconnect => Chip.HasDevice && !CanSend;
+
+    /// <summary>The PC cannot dial the phone, so it announces itself on the LAN and a phone that is retrying connects at once.</summary>
+    [RelayCommand]
+    void Reconnect()
+    {
+        _s.Discovery?.Announce();
+        Ui.Toast(Text.Get("Send.Reconnecting"));
+    }
 
     [RelayCommand(CanExecute = nameof(CanSend))]
     void Pick()

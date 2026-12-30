@@ -4,11 +4,13 @@ using CopyFerry.Core.Security;
 using CopyFerry.Core.Storage;
 using CopyFerry.Core.Transfers;
 using CopyFerry.Server;
+using CopyFerry.Server.Network;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace CopyFerry.Tests;
 
@@ -90,6 +92,22 @@ public sealed class ServerTests : IAsyncLifetime
         var body = (await finish.Content.ReadFromJsonAsync<PairFinishResponse>())!;
         Assert.Equal("pc-1", body.PcId);
         return body.Secret;
+    }
+
+    /// <summary>A phone that lost the PC's address asks the LAN; the PC answers its own id and stays silent for any other.</summary>
+    [Fact]
+    public async Task Discovery_answers_only_its_own_id()
+    {
+        using var discovery = Discovery.TryStart("pc-1", 0, IPAddress.Loopback)!;
+        using var phone = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var pc = new IPEndPoint(IPAddress.Loopback, discovery.Port);
+        await phone.SendAsync(Encoding.ASCII.GetBytes("COPYFERRY?someone-else"), pc);
+        await phone.SendAsync(Encoding.ASCII.GetBytes("COPYFERRY?pc-1"), pc);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var answer = await phone.ReceiveAsync(timeout.Token);
+        Assert.Equal("COPYFERRY!pc-1", Encoding.ASCII.GetString(answer.Buffer));
+        Assert.Equal(0, phone.Available); // one answer only: the other id got none
     }
 
     [Fact]

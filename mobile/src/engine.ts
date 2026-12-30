@@ -9,6 +9,7 @@ export function useEngine(): EngineState {
   const [state, setState] = useState<EngineState>(() => Engine.getState());
   useEffect(() => {
     const sub = Engine.onStateChanged(setState);
+    setState(Engine.getState()); // a change between the first read and the subscription is not lost
     const app = AppState.addEventListener('change', s => s === 'active' && Engine.reconnect());
     return () => {
       sub.remove();

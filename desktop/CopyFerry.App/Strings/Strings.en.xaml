@@ -31,6 +31,8 @@
     <sys:String x:Key="Send.DropHint">or drop files anywhere</sys:String>
     <sys:String x:Key="Send.Offline">Your phone is offline</sys:String>
     <sys:String x:Key="Send.NoDevice">Pair a phone to start</sys:String>
+    <sys:String x:Key="Send.Reconnect">Reconnect</sys:String>
+    <sys:String x:Key="Send.Reconnecting">Looking for your phone. Keep Copy Ferry open on it, on the same Wi-Fi.</sys:String>
     <sys:String x:Key="Send.Release">Release to send</sys:String>
     <sys:String x:Key="Send.Recent">Recent</sys:String>
     <sys:String x:Key="Send.Ready">Ready to send</sys:String>

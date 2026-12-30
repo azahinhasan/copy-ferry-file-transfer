@@ -54,12 +54,13 @@ The PC is the only server. The phone is always the client, so it never opens a l
 - Phone to PC files: phone posts an offer, then uploads.
 
 ## 6. Discovery and connection
-- PC advertises `_copyferry._tcp` by mDNS with TXT `id`, `v=1`.
-- Phone connection order: last working address, mDNS result, addresses from pairing.
+- Discovery is UDP broadcast on the LAN, not mDNS (docs/PROTOCOL.md, Discovery): the phone asks where its PC is and the PC answers; the PC also announces itself when it starts, when its address changes, and from Reconnect on the Send page.
+- Phone connection order: discovery result, last working address, addresses from pairing. A discovered address is only a hint: the pinned certificate and device secret are checked as always.
+- The phone asks again every time all known addresses fail, and from Try again. So a PC whose router gave it a new address is found without pairing again.
 - Default port 47820. If busy, try 47821 to 47829 and advertise the chosen one.
 - Ping every 15 s; dead after 2 missed. Reconnect after 1, 2, 4, 8, 16, then every 30 s, and at once on a network change.
 - Installer adds a Windows Firewall inbound rule for **private networks only**.
-- If mDNS is blocked (guest Wi-Fi, client isolation), allow typing the IP address.
+- If broadcast is blocked (guest Wi-Fi, client isolation), discovery finds nothing; pairing again by typing the IP address still works.
 - States: `unpaired`, `searching`, `connecting`, `connected`, `offline`.
 
 ## 7. Pairing and security

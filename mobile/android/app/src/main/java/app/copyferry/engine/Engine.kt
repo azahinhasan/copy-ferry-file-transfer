@@ -13,6 +13,7 @@ import app.copyferry.engine.db.AppDb
 import app.copyferry.engine.db.ClipEntity
 import app.copyferry.engine.db.HistoryEntity
 import app.copyferry.engine.db.PcEntity
+import app.copyferry.engine.net.Discovery
 import app.copyferry.engine.net.Envelope
 import app.copyferry.engine.net.LinkState
 import app.copyferry.engine.net.MessageTypes
@@ -88,6 +89,17 @@ object Engine {
   private val links = ConcurrentHashMap<String, LinkState>()
   private val certChanged = ConcurrentHashMap<String, Boolean>()
   private val connections = ConcurrentHashMap<String, PcConnection>()
+  /** Where discovery last heard each PC; tried first, because the saved addresses go stale when the router gives the PC a new one. */
+  private val hints = ConcurrentHashMap<String, String>()
+  private val discovery = Discovery { pcId, address ->
+    if (pcs.any { it.id == pcId } && links[pcId] != LinkState.CONNECTED) {
+      hints[pcId] = address
+      connections[pcId]?.reconnectNow()
+    }
+  }
+
+  /** Asks the LAN where each PC that is not connected has gone. */
+  private fun askAround() = pcs.filter { links[it.id] != LinkState.CONNECTED }.forEach { discovery.ask(scope, it.id, it.port) }
   lateinit var transfers: Transfers; private set
   lateinit var clipboard: ClipboardSync; private set
   private var ticker: Job? = null
@@ -295,16 +307,19 @@ object Engine {
   fun reconnectNow() {
     ensureService()
     connections.values.forEach { it.reconnectNow() }
+    askAround()
   }
 
   // Called by ConnectionService.
   internal fun attach() {
     attached = true
+    discovery.start(scope)
     syncConnections()
   }
 
   internal fun detach() {
     attached = false
+    discovery.stop()
     connections.values.forEach { it.stop() }
     connections.clear()
     links.clear()
@@ -320,7 +335,7 @@ object Engine {
         stickyError = "PAIR_AGAIN"; continue // Keystore key lost (e.g. restored backup)
       }
       val c = PcConnection(pc.id, pc.certFingerprint, secret, pc.port,
-        addresses = { pcs.firstOrNull { it.id == pc.id }?.let { p -> listOfNotNull(p.lastAddress) + p.hostList() }?.distinct().orEmpty() },
+        addresses = { pcs.firstOrNull { it.id == pc.id }?.let { p -> listOfNotNull(hints[pc.id], p.lastAddress) + p.hostList() }?.distinct().orEmpty() },
         hello = { helloData(deviceId, deviceName, BuildConfig.VERSION_NAME) },
         listener = connectionListener)
       connections[pc.id] = c
@@ -333,6 +348,7 @@ object Engine {
       if (state != LinkState.CONNECTED && links[pcId] == LinkState.CONNECTED) transfers.onOffline(pcId)
       links[pcId] = state
       this@Engine.certChanged[pcId] = certChanged
+      if (state == LinkState.OFFLINE) askAround() // every known address failed: the PC may have a new one
       publish()
     }
 
@@ -359,7 +375,9 @@ object Engine {
     }
   }
 
-  private fun publish() {
+  // Synchronized: threads publish at the same moment (connected + "last seen" saved), and a snapshot built from
+  // older state must not be the one that lands last, or the screen says offline while the link is up.
+  @Synchronized private fun publish() {
     val list = pcs.map { pc ->
       val s = when (links[pc.id]) {
         LinkState.CONNECTED -> Status.CONNECTED
