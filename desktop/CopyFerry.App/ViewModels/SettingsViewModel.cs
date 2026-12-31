@@ -87,6 +87,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
     }
 
+    [ObservableProperty] public partial bool SendMenu { get; set; } = WindowsShell.SendMenuOn;
+
+    partial void OnSendMenuChanged(bool value)
+    {
+        _s.Settings.Set(WindowsShell.SendMenuKey, value ? "on" : "off");
+        try { WindowsShell.SetSendMenu(value, _s.Devices.List()); }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException) { }
+    }
+
     // KeepInTray, Notifications and HideNames bind straight to Prefs.
 
     /// <summary>Asks first (SPEC section 14). Files on disk are not touched.</summary>

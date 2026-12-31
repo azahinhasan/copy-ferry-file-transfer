@@ -75,13 +75,19 @@ public sealed partial class SendViewModel : PageViewModel
     /// <summary>Files or folders from the picker or a drop: sent at once, or added to Ready to send (Settings, After adding files).</summary>
     public void Send(IEnumerable<string> paths)
     {
-        if (!Prefs.ReviewFirst) { SendNow(paths); return; }
+        if (!Prefs.ReviewFirst) SendNow(paths);
+        else Hold(paths);
+    }
+
+    /// <summary>Adds to Ready to send without sending.</summary>
+    public void Hold(IEnumerable<string> paths)
+    {
         foreach (var p in paths)
             if (!Ready.Any(r => r.Path == p)) Ready.Add(new ReadyFile(p));
         ReadyChanged();
     }
 
-    bool SendNow(IEnumerable<string> paths)
+    public bool SendNow(IEnumerable<string> paths)
     {
         if (_actions.Send(paths)) return true;
         Ui.Toast(Text.Get(_s.Target == null ? "Clip.NotConnected" : "Transfer.MissingAll"));

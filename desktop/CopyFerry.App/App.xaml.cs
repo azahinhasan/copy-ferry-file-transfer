@@ -12,6 +12,7 @@ using CopyFerry.Core.Transfers;
 using CopyFerry.Server;
 using CopyFerry.Server.Network;
 using System.IO;
+using System.IO.Pipes;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,6 +26,7 @@ public partial class App : Application
     Mutex? _instance;
     ClipboardMonitor? _clipboard;
     Tray? _tray;
+    MainViewModel? _main;
 
     /// <summary>%LOCALAPPDATA%\CopyFerry (SPEC section 12).</summary>
     static string DataRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CopyFerry");
@@ -32,7 +34,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (!BecomeSingleInstance()) return;
+        if (!BecomeSingleInstance(e.Args)) return;
+        if (MenuSend(e.Args) is { } own) FromMenu(own.Device, own.Path);
 
         var db = new Database(Path.Combine(DataRoot, "copyferry.db"));
         var settings = new SettingsStore(db);
@@ -49,6 +52,8 @@ public partial class App : Application
         history.Prune();
         transfers.Finished += history.Record;
         WindowsShell.SyncStartWithWindows(settings);
+        WindowsShell.SyncSendMenu(settings, devices.List());
+        devices.Changed += () => Dispatcher.BeginInvoke(() => WindowsShell.SyncSendMenu(settings, devices.List()));
 
         try
         {
@@ -63,7 +68,7 @@ public partial class App : Application
 
         var services = new AppServices(settings, devices, pairing, hub, transfers, history, clipboard, CertificateStore.Fingerprint(cert), _server.Port,
             _discovery = Discovery.TryStart(hub.PcId, _server.Port));
-        var window = new MainWindow(new MainViewModel(services));
+        var window = new MainWindow(_main = new MainViewModel(services));
         MainWindow = window;
         _tray = new Tray(window);
         // Started with Windows: stay in the tray (or minimized when the tray is off).
@@ -169,13 +174,14 @@ public partial class App : Application
     }
 
     /// <summary>One copy per user (SPEC section 12). A second launch brings the first window forward and exits.</summary>
-    bool BecomeSingleInstance()
+    bool BecomeSingleInstance(string[] args)
     {
         _instance = new Mutex(true, @"Local\CopyFerry.Instance", out var first);
         var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CopyFerry.Show");
         if (!first)
         {
-            show.Set();
+            if (MenuSend(args) is { } send) Forward(send.Device, send.Path);
+            else show.Set();
             Shutdown(0);
             return false;
         }
@@ -186,7 +192,72 @@ public partial class App : Application
                 if (MainWindow is MainWindow w) w.Reveal();
             });
         }) { IsBackground = true, Name = "single-instance" }.Start();
+        new Thread(ListenForMenu) { IsBackground = true, Name = "menu-pipe" }.Start();
         return true;
+    }
+
+    // ---- "Send with Copy Ferry" in Explorer: one process per picked file, each hands its path to the running app ----
+
+    /// <summary>This user's pipe only (CurrentUserOnly also checks the owner on both ends).</summary>
+    static string PipeName => "CopyFerry.Send." + Environment.UserName;
+
+    static (string Device, string Path)? MenuSend(string[] args)
+    {
+        var at = Array.IndexOf(args, WindowsShell.SendArg);
+        return at >= 0 && args.Length > at + 2 ? (args[at + 1], args[at + 2]) : null;
+    }
+
+    static void Forward(string device, string path)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            pipe.Connect(10_000); // the first copy may still be starting
+            using var w = new StreamWriter(pipe);
+            w.WriteLine(device);
+            w.WriteLine(path);
+        }
+        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { }
+    }
+
+    void ListenForMenu()
+    {
+        while (true)
+        {
+            try
+            {
+                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+                pipe.WaitForConnection();
+                using var r = new StreamReader(pipe);
+                if (r.ReadLine() is { } device && r.ReadLine() is { } path) Dispatcher.BeginInvoke(() => FromMenu(device, path));
+            }
+            catch (IOException) { } // a sender that quit half way
+        }
+    }
+
+    readonly List<string> _menuPaths = [];
+    string _menuDevice = "";
+    System.Windows.Threading.DispatcherTimer? _menuTimer;
+
+    /// <summary>Collects the burst (Explorer starts one process per file), then sends it as one pick.</summary>
+    void FromMenu(string device, string path)
+    {
+        _menuDevice = device;
+        _menuPaths.Add(path);
+        if (_menuTimer == null)
+        {
+            _menuTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+            _menuTimer.Tick += (_, _) =>
+            {
+                if (_main == null) return; // still starting: try again at the next tick
+                _menuTimer.Stop();
+                var paths = _menuPaths.Where(p => File.Exists(p) || Directory.Exists(p)).Distinct().ToList();
+                _menuPaths.Clear();
+                if (paths.Count > 0 && _main.SendFromMenu(_menuDevice, paths)) _tray?.Notify(Text.Format("Menu.Sending", _main.Chip.Name));
+            };
+        }
+        _menuTimer.Stop();
+        _menuTimer.Start();
     }
 
     protected override void OnExit(ExitEventArgs e)

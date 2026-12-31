@@ -74,6 +74,59 @@ public static class WindowsShell
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException) { } // policy-locked PCs
     }
 
+    // ---- Right-click menu in Explorer ----
+
+    public const string SendArg = "--send";
+    public const string SendMenuKey = "sendMenu";
+    // Per user, classic verbs: files and folders. Windows 11 lists them under "Show more options".
+    static readonly string[] MenuKeys = [@"Software\Classes\*\shell\CopyFerry", @"Software\Classes\Directory\shell\CopyFerry"];
+
+    public static bool SendMenuOn
+    {
+        get { using var k = Registry.CurrentUser.OpenSubKey(MenuKeys[0]); return k != null; }
+    }
+
+    /// <summary>
+    /// Writes or removes "Send with Copy Ferry". One paired device (or none): one entry for the active device.
+    /// Several: a submenu with one entry per device. Each picked file starts <c>CopyFerry.exe --send "id" "path"</c>.
+    /// </summary>
+    public static void SetSendMenu(bool on, IReadOnlyList<Device> devices)
+    {
+        foreach (var key in MenuKeys)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
+            if (!on) continue;
+            using var k = Registry.CurrentUser.CreateSubKey(key);
+            k.SetValue("MUIVerb", Strings.Text.Get("Menu.Send"));
+            k.SetValue("Icon", $"\"{Environment.ProcessPath}\"");
+            k.SetValue("MultiSelectModel", "Player"); // up to 100 picked items instead of 15
+            if (devices.Count < 2) { Command(k, ""); continue; }
+            k.SetValue("SubCommands", "");
+            for (var i = 0; i < devices.Count; i++)
+            {
+                using var sub = k.CreateSubKey($@"shell\{i:00}");
+                // A leading @ would make Explorer read the name as a resource reference.
+                sub.SetValue("MUIVerb", devices[i].Name.TrimStart('@'));
+                Command(sub, devices[i].Id);
+            }
+        }
+    }
+
+    static void Command(RegistryKey k, string deviceId)
+    {
+        using var c = k.CreateSubKey("command");
+        c.SetValue("", $"\"{Environment.ProcessPath}\" {SendArg} \"{deviceId}\" \"%1\"");
+    }
+
+    /// <summary>Applies the sendMenu setting (default On) at launch and when the paired devices change.</summary>
+    public static void SyncSendMenu(SettingsStore settings, IReadOnlyList<Device> devices)
+    {
+        var value = settings.Get(SendMenuKey);
+        if (value == null && IsBuildOutput) return;
+        try { SetSendMenu(value != "off", devices); }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException) { } // policy-locked PCs
+    }
+
     [DllImport("shell32.dll")]
     static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint flags, nint token, out nint path);
 }

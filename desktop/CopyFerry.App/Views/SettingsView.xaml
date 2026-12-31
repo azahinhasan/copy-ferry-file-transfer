@@ -100,6 +100,15 @@
             </Border>
             <Border Style="{StaticResource Set}">
                 <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="14,0,0,0" IsChecked="{Binding SendMenu}" AutomationProperties.Name="{DynamicResource Settings.SendMenu}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Label}" Text="{DynamicResource Settings.SendMenu}" />
+                        <TextBlock Style="{StaticResource Help}" Text="{DynamicResource Settings.SendMenuHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource Set}">
+                <DockPanel>
                     <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="14,0,0,0" IsChecked="{Binding Path=(s:Prefs.KeepInTray)}" AutomationProperties.Name="{DynamicResource Settings.Tray}" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource Label}" Text="{DynamicResource Settings.Tray}" />

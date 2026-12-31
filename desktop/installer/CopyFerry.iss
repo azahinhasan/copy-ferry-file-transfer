@@ -99,6 +99,9 @@ begin
   begin
     // Start with Windows points at the removed exe. Pairings and history in %LOCALAPPDATA%\CopyFerry stay.
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CopyFerry');
+    // "Send with Copy Ferry" in the right-click menu, written by the app.
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\*\shell\CopyFerry');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\shell\CopyFerry');
     if RuleExists() then
       Netsh('advfirewall firewall delete rule name="{#RuleName}"');
   end;

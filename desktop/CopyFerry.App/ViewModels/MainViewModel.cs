@@ -86,6 +86,30 @@ public sealed partial class MainViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>
+    /// Files picked with "Send with Copy Ferry" in Explorer. <paramref name="deviceId"/> is empty for the active
+    /// device. True when they were sent; otherwise they wait in Ready to send and the window comes forward.
+    /// </summary>
+    public bool SendFromMenu(string deviceId, IReadOnlyList<string> paths)
+    {
+        if (deviceId != _s.Active?.Id && _s.Devices.List().Any(d => d.Id == deviceId))
+        {
+            if (IsBusy)
+            {
+                Ui.Reveal();
+                Ui.Toast(Text.Get("Chip.Busy"));
+                return false;
+            }
+            MakeActive(deviceId);
+        }
+        SelectedPage = Send;
+        if (Send.CanSend && !Prefs.ReviewFirst) return Send.SendNow(paths);
+        Send.Hold(paths);
+        Ui.Reveal();
+        if (!Send.CanSend) Ui.Toast(Text.Get(Chip.HasDevice ? "Menu.Waiting" : "Send.NoDevice"));
+        return false;
+    }
+
     void Refresh()
     {
         var list = _s.Devices.List();

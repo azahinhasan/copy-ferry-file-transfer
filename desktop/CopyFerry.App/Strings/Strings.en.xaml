@@ -145,6 +145,11 @@
     <sys:String x:Key="Settings.AtOnceHint">How many files this PC sends at the same time. The rest wait their turn.</sys:String>
     <sys:String x:Key="Settings.General">General</sys:String>
     <sys:String x:Key="Settings.StartWithWindows">Start with Windows</sys:String>
+    <sys:String x:Key="Settings.SendMenu">Show in the right-click menu</sys:String>
+    <sys:String x:Key="Settings.SendMenuHint">Right-click a file or folder and choose Send with Copy Ferry. On Windows 11 it is under Show more options.</sys:String>
+    <sys:String x:Key="Menu.Send">Send with Copy Ferry</sys:String>
+    <sys:String x:Key="Menu.Sending">Sending to {0}</sys:String>
+    <sys:String x:Key="Menu.Waiting">Added to Ready to send. Press Send when your phone is connected.</sys:String>
     <sys:String x:Key="Settings.StartWithWindowsHint">Opens in the background when you sign in, so your phone can connect.</sys:String>
     <sys:String x:Key="Settings.StartupBlocked">Windows did not allow this change. Your organisation may manage it.</sys:String>
     <sys:String x:Key="Settings.Tray">Keep in tray when closed</sys:String>

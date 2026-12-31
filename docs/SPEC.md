@@ -137,7 +137,7 @@ Errors: `{"code":"DISK_FULL","message":"..."}`. Major version mismatch returns `
 ## 12. Windows rules
 - Single instance; a second launch passes its arguments through a named pipe.
 - Tray icon with menu (D-11). Closing the window hides to tray, with a one-time notice.
-- Explorer "Send to > CopyFerry" shortcut in `shell:sendto`.
+- Explorer right-click entry "Send with Copy Ferry" for files and folders (per-user registry verb; on Windows 11 under "Show more options"). With several paired devices it is a submenu, one entry per device. Each picked item starts `CopyFerry.exe --send "<deviceId>" "<path>"` (empty id: the active device); the running app collects them and sends them as one pick. Not connected, or After adding files is Wait for Send: they go to Ready to send and the window opens.
 - Toast notifications for incoming files, finished transfers and pairing.
 - Data in `%LOCALAPPDATA%\CopyFerry`; files default to `Downloads\CopyFerry`.
 - Installer: per user, with one elevation step for the firewall rule. Sign it before public release.
@@ -169,6 +169,7 @@ Every list needs empty, loading and error states. Theme follows the system (ligh
 |---|---|---|---|---|
 | General | Device name | deviceName | PC name | 1 to 32 characters |
 | General | Start with Windows | startWithWindows | On | On, Off |
+| General | Show in the right-click menu | sendMenu | On | On, Off |
 | General | Close button | closeToTray | Keep in tray | Keep in tray, Quit |
 | General | Theme | theme | System | System, Light, Dark |
 | General | Language | language | English | English |
